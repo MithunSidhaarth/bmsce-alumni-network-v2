@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Eyebrow from "@/components/Eyebrow";
 import LoginButtons from "../login/LoginButtons";
+import EmailSignUp from "./EmailSignUp";
 import SpotlightCard from "@/components/SpotlightCard";
 
 const AUDIENCES = [
@@ -109,6 +110,12 @@ export default function JoinPanel({
           Step 2 · Create your account
         </p>
         <LoginButtons userType={audience} next={next} mode="join" />
+        <div className="my-4 flex items-center gap-3" aria-hidden="true">
+          <span className="h-px flex-1 bg-ink/10" />
+          <span className="label-mono text-ink/50">or</span>
+          <span className="h-px flex-1 bg-ink/10" />
+        </div>
+        <EmailSignUp userType={audience} next={next} />
       </div>
 
       <p className="mt-6 font-sans text-xs leading-relaxed text-ink/70">

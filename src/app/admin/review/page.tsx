@@ -44,7 +44,9 @@ export default async function AdminPage({
           .from("profiles")
           .select("id", { count: "exact", head: true })
           .eq("verification_status", t.status);
-        if (t.key !== "rejected") q = q.eq("user_type", "alumni");
+        // Verified students come in automatically (college email); pending
+        // and rejected include students who signed up with another address.
+        if (t.key === "verified") q = q.eq("user_type", "alumni");
         const { count } = await q;
         counts[t.key] = count ?? 0;
       })
@@ -65,12 +67,21 @@ export default async function AdminPage({
     .select("*")
     .eq("verification_status", active.status)
     .order("created_at", { ascending: false });
-  // Rejected can include students too; pending/verified lists are alumni.
-  if (active.key !== "rejected") {
+  // Pending and rejected include students; the verified list is alumni.
+  if (active.key === "verified") {
     listQuery = listQuery.eq("user_type", "alumni");
   }
   const { data: members } = await listQuery.returns<Profile[]>();
   const memberList = members ?? [];
+
+  // How each member signed up (Google, LinkedIn or email), so accounts made
+  // with any email address stand out for a closer look.
+  const methods: Record<string, { provider: string; email: string | null; confirmed: boolean }> = {};
+  if (memberList.length && active.key !== "verified") {
+    const { data: rows } = await supabase.rpc("admin_signin_methods", { p_ids: memberList.map((m) => m.id) });
+    for (const r of (rows ?? []) as { id: string; provider: string; email: string | null; email_confirmed: boolean }[])
+      methods[r.id] = { provider: r.provider, email: r.email, confirmed: r.email_confirmed };
+  }
 
   const [careersEnabled, blogEnabled] = await Promise.all([getCareersEnabled(), getBlogEnabled()]);
 
@@ -117,7 +128,8 @@ export default async function AdminPage({
         Overview.
       </h1>
       <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-ink/70">
-        Review alumni who&rsquo;ve completed their profile. Approving adds
+        Review members who signed up without a college address: people who
+        joined with Google, LinkedIn or any email. Approving adds
         them to the directory; rejecting hides them with an optional note.
       </p>
 
@@ -162,7 +174,7 @@ export default async function AdminPage({
       </div>
 
       <div className="mt-8">
-        <AdminList members={memberList} contacts={contacts} tab={active.key} />
+        <AdminList members={memberList} contacts={contacts} methods={methods} tab={active.key} />
       </div>
 
       {/* Site settings */}
