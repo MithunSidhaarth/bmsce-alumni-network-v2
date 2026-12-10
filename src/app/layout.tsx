@@ -78,7 +78,7 @@ export const metadata: Metadata = {
   // Removing the tag un-verifies the property, so it stays put.
   verification: { google: "lbo3KpupTy8Nn0ABilA0jiqPnhnAtZoJBHBgZcIkbJ4" },
   applicationName: "BMSCE Alumni Network",
-  // The favicon and touch icon are the gear mark: app/icon.png and app/apple-icon.png.
+  // The favicon and touch icon are the BMSCE Alumni Network logo: app/icon.png and app/apple-icon.png.
   appleWebApp: { capable: true, title: "BMSCE Alumni", statusBarStyle: "default" },
   openGraph: {
     title: "BMSCE Alumni Network: Once BMSCE. Always BMSCE.",
