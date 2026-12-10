@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Footer from "@/components/Footer";
 import LinkedInBadge from "@/components/LinkedInBadge";
 import ReportButton from "@/components/ReportButton";
+import ShareButton from "@/components/ShareButton";
 import EmptyState from "@/components/v2/EmptyState";
 import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
@@ -159,6 +160,12 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
                   </span>
                 )
               )}
+              <ShareButton
+                href={`/p/${p.id}`}
+                name={own ? "Share my profile" : "Share profile"}
+                title={`${p.full_name || "A BMSCE member"} on the BMSCE Alumni Network`}
+                text={[p.full_name, role].filter(Boolean).join(", ")}
+              />
               {linkedin && (
                 <a href={linkedin} target="_blank" rel="noopener noreferrer" className="btn btn-ghost btn-sm">
                   LinkedIn

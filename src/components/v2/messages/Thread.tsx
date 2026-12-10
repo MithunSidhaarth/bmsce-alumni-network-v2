@@ -10,6 +10,7 @@ import { flushPush } from "@/app/push/actions";
 import { reportContent } from "@/app/moderation/actions";
 import { clockTime, dayKey, longDate } from "@/lib/format";
 import Avatar from "../Avatar";
+import ShareButton from "@/components/ShareButton";
 import Icon from "../Icon";
 import { OnlineDot, useOnline } from "../Presence";
 import { said } from "@/lib/fail";
@@ -377,7 +378,7 @@ export default function Thread({
                     <time dateTime={m.created_at}>{longDate(m.created_at)}</time>
                   </p>
                 )}
-                <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                <div className={`group flex items-center gap-1 ${mine ? "flex-row-reverse justify-start" : "justify-start"}`}>
                   <div
                     className={`max-w-[82%] whitespace-pre-wrap break-words px-3.5 py-2 text-[0.9375rem] leading-relaxed sm:max-w-[70%] ${
                       mine ? "bg-forest text-ivory" : "border border-ink/10 bg-paper"
@@ -390,6 +391,16 @@ export default function Thread({
                   >
                     {m.body}
                   </div>
+                  {!m.state && (
+                    <ShareButton
+                      variant="icon"
+                      name="Share this message"
+                      href="/"
+                      title="From the BMSCE Alumni Network"
+                      text={`\u201C${m.body.length > 600 ? `${m.body.slice(0, 600).trimEnd()}\u2026` : m.body}\u201D`}
+                      className="shrink-0 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                    />
+                  )}
                 </div>
                 {endsGroup && (
                   <p className={`mt-1 flex items-center gap-2 text-xs text-ink/70 ${mine ? "justify-end" : "justify-start"}`}>
