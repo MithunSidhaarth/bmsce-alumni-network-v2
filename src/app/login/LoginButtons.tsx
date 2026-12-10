@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import EmailSignIn from "./EmailSignIn";
 
 type Props = {
   userType?: "alumni" | "student";
   next?: string;
-  // "join" is for brand-new members: OAuth only (there is no email sign-up),
-  // so the password form is hidden and the copy says "Sign up".
+  // "join" is for brand-new members: the copy says "Sign up" and the email
+  // sign-in is hidden (the join page has its own email sign-up form).
   mode?: "login" | "join";
 };
 
@@ -20,12 +21,6 @@ export default function LoginButtons({
   const [loading, setLoading] = useState<null | "google" | "linkedin_oidc">(
     null
   );
-  const [showPassword, setShowPassword] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-
   const signIn = async (provider: "google" | "linkedin_oidc") => {
     setLoading(provider);
     // Carry both the post-login destination and the chosen entry path
@@ -43,33 +38,6 @@ export default function LoginButtons({
       options: { redirectTo: callback },
     });
     if (error) setLoading(null);
-  };
-
-  const signInWithPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setPasswordLoading(true);
-    setPasswordError(null);
-    const supabase = createClient();
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-    if (error) {
-      setPasswordError(error.message);
-      setPasswordLoading(false);
-      return;
-    }
-    // Mirror the OAuth callback's routing: first-time/unboarded users go to
-    // onboarding, not straight to `next` — otherwise they land on "/" and
-    // silently see the public marketing homepage instead of their dashboard.
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("onboarded")
-      .eq("id", data.user.id)
-      .single();
-    const dest = profile?.onboarded ? next : `/onboarding?as=${userType}`;
-    // Full navigation so the server picks up the new session cookie.
-    window.location.href = dest;
   };
 
   return (
@@ -93,44 +61,7 @@ export default function LoginButtons({
         {loading === "linkedin_oidc" ? "Redirecting…" : `${verb} with LinkedIn`}
       </button>
 
-      {mode === "join" ? null : !showPassword ? (
-        <button
-          type="button"
-          onClick={() => setShowPassword(true)}
-          className="mt-1 min-h-11 font-sans text-xs text-ink/70 underline underline-offset-2 hover:text-ink/70"
-        >
-          Sign in with email and password instead
-        </button>
-      ) : (
-        <form onSubmit={signInWithPassword} className="mt-2 flex flex-col gap-3">
-          <input
-            type="email"
-            required
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="rounded-sm border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink outline-none focus:border-gold"
-          />
-          <input
-            type="password"
-            required
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="rounded-sm border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink outline-none focus:border-gold"
-          />
-          {passwordError && (
-            <p className="font-sans text-xs text-oxblood">{passwordError}</p>
-          )}
-          <button
-            type="submit"
-            disabled={passwordLoading}
-            className="inline-flex items-center justify-center rounded-sm border border-gold/40 bg-ivory-dim/40 px-6 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:border-gold hover:bg-ivory-dim disabled:opacity-60"
-          >
-            {passwordLoading ? "Signing in…" : "Sign in"}
-          </button>
-        </form>
-      )}
+      {mode === "join" ? null : <EmailSignIn userType={userType} next={next} />}
     </div>
   );
 }

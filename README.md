@@ -215,11 +215,42 @@ update private.app_config
 These cannot be set from code:
 
 1. **Authentication, URL Configuration:** set the Site URL to the production
-   domain and add `<domain>/auth/callback` to the redirect allow-list.
+   domain (the same value as `NEXT_PUBLIC_SITE_URL`) and add these to the
+   redirect allow-list. Every email link (sign-up confirmation, login link,
+   password reset) and every Google or LinkedIn sign-in comes back through
+   the callback, with query parameters, so allow the wildcard:
+   - `https://<domain>/auth/callback**`
+   - `https://*-<vercel-team>.vercel.app/auth/callback**` for preview deploys
+   - `http://localhost:3000/auth/callback**` for local development
 2. **Authentication, Providers:** add Google and LinkedIn credentials if you
    want those sign-in buttons to work. Email and password works out of the box.
 3. **Authentication, SMTP:** add a real SMTP sender. The built-in one only
-   delivers to project team members and is heavily rate limited.
+   delivers to project team members and is heavily rate limited. Every email
+   sign-in feature below depends on it.
+4. **Authentication, Providers, Email:** keep Email enabled with **Confirm
+   email** on. Sign-up with any address relies on the confirmation: an
+   account cannot sign in until its address is confirmed, and a
+   `@bmsce.ac.in` account is only treated as a verified student because
+   confirming it proves the person reads that inbox.
+5. **Authentication, Email Templates:** the defaults work (they use
+   `{{ .ConfirmationURL }}`). Edit the wording of "Confirm signup",
+   "Magic Link" and "Reset Password" to match the site if you like.
+
+### Email sign-in
+
+- **Join with any email** (`/join`, "Sign up with email"): name, email and
+  password, then a confirmation link. The account is created unverified
+  unless the address is `@bmsce.ac.in`, so it lands in **Admin, Overview,
+  Pending**, marked "Email sign-up", for an admin to approve or reject. Until
+  then the member has the limited access every unverified member has.
+- **Login link** (`/login`, "Sign in with email"): a one-time link, for any
+  existing account, Google and LinkedIn ones included. It never creates an
+  account.
+- **Password and Forgot password?**: the reset email signs the member in and
+  opens `/reset-password` to choose a new one.
+- Messages never reveal whether an address has an account.
+- Links use the PKCE flow, so they work in the browser where they were asked
+  for. Each works once, for about an hour (Supabase's default).
 
 ## Checks
 

@@ -11,7 +11,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   const { supabase, me } = await requireAdmin();
 
   const [pending, reports, wall, failures] = await Promise.all([
-    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("verification_status", "unverified").eq("user_type", "alumni"),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("verification_status", "unverified"),
     supabase.from("reports").select("id", { count: "exact", head: true }).eq("status", "open"),
     supabase.from("notice_items").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("ig_sync_failures").select("id", { count: "exact", head: true }).is("resolved_at", null),

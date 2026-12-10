@@ -74,7 +74,7 @@ export default function LoginPanel({
           role="alert"
           className="mt-6 rounded-xl border border-oxblood/30 bg-paper px-4 py-3 font-sans text-sm text-oxblood"
         >
-          Something went wrong signing you in. Please try again.
+          That sign-in did not work. Email links work once, for about an hour, in the browser where you asked for them: ask for a new one below.
         </p>
       )}
 

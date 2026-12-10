@@ -696,7 +696,7 @@ export default function ProfileWizard({
                 <>
                   <Field id="ob-linkedin" label="LinkedIn profile" error={errors.linkedin} hint="Optional. You choose on the next screen whether members see it.">
                     <div className="relative">
-                      <Icon name="link" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
+                      <Icon name="link" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/45" />
                       <input
                         id="ob-linkedin"
                         className="field ob-field pl-10"

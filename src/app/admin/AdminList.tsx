@@ -15,14 +15,45 @@ import { said } from "@/lib/fail";
 type Tab = "pending" | "rejected" | "verified";
 
 type Contact = { personal_email: string | null; college_email: string | null };
+type Method = { provider: string; email: string | null; confirmed: boolean };
+
+const METHOD_LABEL: Record<string, string> = { google: "Google", linkedin_oidc: "LinkedIn", email: "Email sign-up" };
+
+// How the member signed up. Email sign-ups have no provider vouching for the
+// name, so they are marked for a closer look; an unconfirmed address cannot
+// sign in yet.
+function MethodBadge({ method }: { method?: Method }) {
+  if (!method) return null;
+  const isEmail = method.provider === "email";
+  return (
+    <span className="mt-2 inline-flex flex-wrap items-center gap-1.5">
+      <span
+        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${
+          isEmail ? "bg-pin/10 text-pin" : "bg-blue/10 text-blue"
+        }`}
+      >
+        {METHOD_LABEL[method.provider] ?? method.provider}
+      </span>
+      {method.email && <span className="font-sans text-xs text-ink/70">{method.email}</span>}
+      {!method.confirmed && (
+        <span className="rounded-full bg-cloud px-2 py-0.5 font-sans text-[0.6875rem] font-semibold text-ink/70">Email not confirmed</span>
+      )}
+      {isEmail && method.confirmed && (
+        <span className="font-sans text-xs text-ink/60">Check the name, year and branch against college records.</span>
+      )}
+    </span>
+  );
+}
 
 export default function AdminList({
   members,
   contacts,
+  methods = {},
   tab,
 }: {
   members: Profile[];
   contacts: Record<string, Contact>;
+  methods?: Record<string, Method>;
   tab: Tab;
 }) {
   if (members.length === 0) {
@@ -46,6 +77,7 @@ export default function AdminList({
           key={m.id}
           member={m}
           contact={contacts[m.id]}
+          method={methods[m.id]}
           tab={tab}
         />
       ))}
@@ -56,10 +88,12 @@ export default function AdminList({
 function MemberCard({
   member,
   contact,
+  method,
   tab,
 }: {
   member: Profile;
   contact?: Contact;
+  method?: Method;
   tab: Tab;
 }) {
   const [pending, startTransition] = useTransition();
@@ -119,6 +153,7 @@ function MemberCard({
                 </span>
               )}
             </h3>
+            <MethodBadge method={method} />
             {detail && (
               <p className="mt-1 font-sans text-sm text-ink/70">{detail}</p>
             )}
