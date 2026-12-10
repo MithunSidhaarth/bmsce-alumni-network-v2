@@ -405,7 +405,7 @@ export default function ProofUploader({
                       <span
                         className={`hidden items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 text-[0.6875rem] font-semibold text-forest sm:inline-flex ${
                           it.fresh
-                            ? "motion-ok:animate-[var(--animate-pin-pop)]"
+                            ? "motion-ok:animate-[chip-in_0.45s_var(--ease-pop)_both]"
                             : ""
                         }`}
                       >

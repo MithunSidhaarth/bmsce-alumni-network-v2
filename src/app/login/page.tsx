@@ -5,6 +5,8 @@ import Footer from "@/components/Footer";
 import AuthSplit from "@/components/AuthSplit";
 import CountUp from "@/components/CountUp";
 import LoginPanel from "./LoginPanel";
+import NetworkPulse from "@/components/v2/NetworkPulse";
+import { Typewriter } from "@/components/v2/Typewriter";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
 
@@ -50,7 +52,9 @@ export default async function LoginPage({ searchParams }: Props) {
                   Members
                 </p>
                 <h1 className="mt-4 font-display text-[2.75rem] leading-[0.98] tracking-tight">
-                  Welcome <span className="italic text-accent">back.</span>
+                  Welcome back,
+                  <br />
+                  <Typewriter words={["batchmate.", "mentor.", "senior.", "friend."]} className="italic text-accent" />
                 </h1>
                 <p className="mt-3 max-w-xs font-sans text-sm leading-relaxed text-ivory/70">
                   The directory, your chapter, events and conversations are
@@ -60,17 +64,18 @@ export default async function LoginPage({ searchParams }: Props) {
             }
             panel={
               <>
-                <p className="font-sans text-xs font-medium uppercase tracking-[0.28em] text-ivory/70">
+                <NetworkPulse />
+                <p className="mt-16 font-sans text-xs font-medium uppercase tracking-[0.28em] text-ivory/70">
                   In their words
                 </p>
-                <blockquote className="mt-8 font-display text-[clamp(1.75rem,2.6vw,2.5rem)] italic leading-[1.2] text-ivory">
+                <blockquote className="mt-6 font-display text-[clamp(1.5rem,2.2vw,2.1rem)] italic leading-[1.25] text-ivory">
                   &ldquo;I connected with an alumnus who referred me, and that
                   internship became a full-time role.&rdquo;
                 </blockquote>
                 <p className="mt-6 font-sans text-sm text-ivory/70">
                   Bharath Gorental, BMSCE alumnus
                 </p>
-                <div className="mt-14 grid grid-cols-2 gap-8 border-t border-ivory/15 pt-8">
+                <div className="mt-12 grid grid-cols-2 gap-8 border-t border-ivory/15 pt-8">
                   <div>
                     <p className="font-display text-5xl text-accent"><CountUp value="12" /></p>
                     <p className="mt-2 font-sans text-xs uppercase tracking-[0.2em] text-ivory/70">

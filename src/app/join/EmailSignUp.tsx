@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Icon from "@/components/v2/Icon";
+import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
 // Join with any email address (Gmail, Hotmail, Yahoo, a work address...).
 // Supabase sends a confirmation link; the account only works once it is
@@ -29,6 +30,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const emailHint = useTypingPlaceholder(["you@hotmail.com", "you@yahoo.com", "you@outlook.com", "you@gmail.com"], open && !email);
   const [pw, setPw] = useState("");
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -97,13 +99,15 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="group inline-flex min-h-[3.25rem] w-full items-center justify-center gap-3 rounded-sm border border-dashed border-ink/25 px-6 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.12em] text-ink transition-all duration-200 hover:-translate-y-0.5 hover:border-ink hover:bg-ivory-dim/60"
-      >
-        <Icon name="mail" className="h-4 w-4 transition-transform duration-200 group-hover:-rotate-6" />
-        Sign up with email
+      <button type="button" onClick={() => setOpen(true)} className="auth-btn">
+        <span className="auth-mark">
+          <Icon name="mail" className="h-[1.1rem] w-[1.1rem]" />
+        </span>
+        <span>
+          Sign up with any email
+          <span className="block text-xs font-normal text-ink/60">Hotmail, Yahoo, Outlook or anything else</span>
+        </span>
+        <Icon name="arrow" className="auth-go h-4 w-4" />
       </button>
     );
   }
@@ -161,7 +165,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         </div>
         <div>
           <label htmlFor="su-email" className="field-label">Email</label>
-          <input id="su-email" type="email" inputMode="email" autoComplete="email" value={email} aria-invalid={error?.field === "email"} onChange={(e) => { setEmail(e.target.value); setError(null); }} className="field ob-field" placeholder="you@hotmail.com" />
+          <input id="su-email" type="email" inputMode="email" autoComplete="email" value={email} aria-invalid={error?.field === "email"} onChange={(e) => { setEmail(e.target.value); setError(null); }} className="field ob-field" placeholder={emailHint} />
           <p className="mt-1.5 text-xs text-ink/60">Any address works: Gmail, Outlook, Yahoo, a work email.</p>
         </div>
         <div>

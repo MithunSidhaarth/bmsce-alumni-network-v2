@@ -4,6 +4,8 @@ import { useState } from "react";
 import Link from "next/link";
 import Eyebrow from "@/components/Eyebrow";
 import LoginButtons from "./LoginButtons";
+import { Typewriter } from "@/components/v2/Typewriter";
+import Icon from "@/components/v2/Icon";
 
 // Returning members. Alumni/student switch is client state + replaceState so
 // it is instant (a <Link> would re-render the whole server page).
@@ -34,7 +36,9 @@ export default function LoginPanel({
       <div className="hidden lg:block">
         <Eyebrow>Members</Eyebrow>
         <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.02] tracking-tight text-ink">
-          Welcome back.
+          Welcome back,
+          <br />
+          <Typewriter words={["batchmate.", "mentor.", "senior.", "friend."]} className="serif-accent text-blue" />
         </h1>
         <p className="mt-4 font-sans text-base leading-relaxed text-ink/70">
           Pick up where you left off: the directory, your chapter, events, and
@@ -43,11 +47,8 @@ export default function LoginPanel({
       </div>
 
       {/* I am a… */}
-      <div
-        role="tablist"
-        aria-label="I am signing in as"
-        className="grid grid-cols-2 gap-1 rounded-xl lg:mt-8 border border-gold/40 bg-ivory-dim/50 p-1"
-      >
+      <div role="tablist" aria-label="I am signing in as" className="seg lg:mt-8" data-right={isStudent}>
+        <span className="seg-pill" aria-hidden="true" />
         {[
           { label: "Alum", student: false },
           { label: "Student", student: true },
@@ -58,11 +59,6 @@ export default function LoginPanel({
             role="tab"
             aria-selected={isStudent === t.student}
             onClick={() => choose(t.student)}
-            className={`min-h-11 rounded-lg px-3 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] transition-colors ${
-              isStudent === t.student
-                ? "bg-oxblood text-ivory shadow-sm"
-                : "text-ink/70 hover:text-oxblood"
-            }`}
           >
             {t.label}
           </button>
@@ -88,11 +84,9 @@ export default function LoginPanel({
 
       <div className="mt-10 flex items-center gap-4 border-t border-gold/30 pt-6">
         <p className="font-sans text-sm text-ink/70">New to the Network?</p>
-        <Link
-          href={joinHref}
-          className="inline-flex min-h-11 items-center rounded-sm border border-oxblood/30 px-4 py-2 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood transition-colors hover:border-oxblood"
-        >
-          Join now →
+        <Link href={joinHref} className="btn btn-ghost btn-sm group">
+          Join now
+          <Icon name="arrow" className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       </div>
     </>
