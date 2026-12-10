@@ -8,6 +8,8 @@ const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").re
 const ROUTES = [
   "",
   "/about",
+  "/campus",
+  "/notable-alumni",
   "/events",
   "/chapters",
   "/noticeboard",
@@ -55,9 +57,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   ]);
   const routes = [...ROUTES, ...(blogEnabled ? [BLOG_ROUTE] : []), ...(careersEnabled ? CAREERS_ROUTES : [])];
   return [
+    // No lastModified on the fixed routes: it would only ever say "now", and a
+    // lastmod that is always the build time teaches Google to ignore the field.
+    // Pages that really change carry a date from the database instead.
     ...routes.map((path) => ({
       url: `${siteUrl}${path}`,
-      lastModified: now,
       changeFrequency: "weekly" as const,
       priority: path === "" ? 1 : 0.7,
     })),
@@ -69,8 +73,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     ...chapters.map((c) => ({
       url: `${siteUrl}/chapters/${c.slug}`,
-      lastModified: now,
-      changeFrequency: "weekly" as const,
+      changeFrequency: "monthly" as const,
       priority: 0.5,
     })),
   ];
