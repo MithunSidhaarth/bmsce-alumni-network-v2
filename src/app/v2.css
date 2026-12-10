@@ -1065,3 +1065,62 @@ select.ob-field {
 .ob-reveal[data-open="true"] > * { overflow: visible; }
 /* The live card beside the steps has already swung in on the welcome screen. */
 .ob-still .idcard-hang { animation: none; }
+
+/* ---- Proof upload (members without a college email) -------------------- */
+.proof-drop {
+  display: block;
+  padding: 1.75rem 1.25rem;
+  text-align: center;
+  background:
+    repeating-linear-gradient(135deg, transparent 0 10px, rgb(1 110 210 / 0.025) 10px 20px),
+    var(--color-paper);
+  border: 1.5px dashed rgb(33 37 41 / 0.25);
+  border-radius: var(--radius-box);
+  cursor: pointer;
+  transition: border-color 0.2s, background-color 0.2s, transform 0.25s var(--ease-settle), box-shadow 0.25s var(--ease-settle);
+}
+.proof-drop:hover { border-color: var(--color-blue); transform: translateY(-1px); box-shadow: var(--shadow-sheet); }
+.proof-drop:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.proof-drop.is-over {
+  border-style: solid;
+  border-color: var(--color-blue);
+  background-color: rgb(1 110 210 / 0.06);
+  transform: scale(1.01);
+  box-shadow: 0 0 0 4px rgb(1 110 210 / 0.15);
+}
+.proof-drop.is-full { cursor: default; opacity: 0.7; transform: none; box-shadow: none; }
+.proof-drop-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  color: white;
+  background: var(--color-blue);
+  box-shadow: 0 2px 0 var(--color-brand-ink);
+  transition: transform 0.3s var(--ease-pop);
+}
+.proof-drop:hover .proof-drop-icon,
+.proof-drop.is-over .proof-drop-icon { transform: rotate(90deg) scale(1.08); }
+.proof-drop.is-full .proof-drop-icon { transform: none; }
+.proof-item {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.6rem;
+  background: var(--color-paper);
+  border: 1px solid rgb(33 37 41 / 0.1);
+  border-radius: var(--radius-box);
+  animation: ob-rise 0.4s var(--ease-settle) both;
+}
+.proof-thumb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  height: 3rem;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius-box) - 2px);
+  background: var(--color-ivory-dim);
+}
