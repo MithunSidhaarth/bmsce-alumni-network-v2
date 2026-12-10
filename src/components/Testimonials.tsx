@@ -1,4 +1,5 @@
 import { seeded } from "@/lib/format";
+import TestimonialCarousel from "@/components/TestimonialCarousel";
 
 type Testimonial = {
   quote: string;
@@ -52,32 +53,15 @@ export default function Testimonials() {
         <h2 id="letters-title" className="mt-4 max-w-2xl font-display text-[clamp(2.2rem,6vw,4rem)] leading-[0.95]">
           Why alumni <span className="serif-accent hl">stay</span> connected.
         </h2>
-        <div className="mt-14 grid gap-10 lg:grid-cols-2 lg:gap-14">
-          {TESTIMONIALS.map((t, i) => (
-            <figure
-              key={t.name}
-              className={`pinned sheet relative px-7 pb-8 pt-10 md:px-10 ${i % 2 ? "lg:mt-14" : ""}`}
-              style={{ ["--tilt" as string]: `${((seeded(t.name) - 0.5) * 3.4).toFixed(2)}deg` }}
-            >
-              <span className={`tape ${i % 2 ? "tape-right tape-lime" : "tape-left"}`} aria-hidden="true" />
-              <span className="font-serif text-7xl leading-[0.6] text-tangerine" aria-hidden="true">
-                &ldquo;
-              </span>
-              <blockquote className="mt-2 font-serif text-[1.3rem] leading-[1.5] text-ink/90">{t.quote}</blockquote>
-              <figcaption className="mt-7 flex items-end justify-between gap-4 border-t border-dashed border-ink/25 pt-5">
-                <span>
-                  <span className="hand block text-[2rem] leading-none text-forest">{t.name}</span>
-                  {t.batch && (
-                    <span className="label-mono mt-2 block text-ink/70">
-                      {t.dept ? `${t.dept}, ` : ""}Class of {t.batch}
-                    </span>
-                  )}
-                </span>
-                <span className="stamp text-ink/70">Member</span>
-              </figcaption>
-            </figure>
-          ))}
-        </div>
+        <TestimonialCarousel
+          items={TESTIMONIALS.map((t) => ({
+            quote: t.quote,
+            name: t.name,
+            batch: t.batch,
+            dept: t.dept,
+            tilt: `${((seeded(t.name) - 0.5) * 3.4).toFixed(2)}deg`,
+          }))}
+        />
       </div>
     </section>
   );
