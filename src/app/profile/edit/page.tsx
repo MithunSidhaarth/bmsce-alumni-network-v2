@@ -75,6 +75,7 @@ export default async function EditProfilePage() {
                 privacy={{
                   dm: profile.privacy?.dm ?? "members",
                   show_work: profile.privacy?.show_work ?? true,
+                  show_industry: profile.privacy?.show_industry ?? true,
                   show_location: profile.privacy?.show_location ?? true,
                   show_linkedin: profile.privacy?.show_linkedin ?? false,
                   show_online: profile.privacy?.show_online ?? true,

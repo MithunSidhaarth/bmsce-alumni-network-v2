@@ -17,6 +17,7 @@ const BRANCH_OPTIONS = [
   "Telecommunication",
   "Aerospace",
   "Architecture",
+  "Data Science",
 ];
 
 export const BRANCHES: readonly string[] = [

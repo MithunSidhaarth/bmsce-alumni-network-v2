@@ -943,3 +943,125 @@ html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, [class~="bg
 @media (min-width: 3200px) {
   html { font-size: 175%; }
 }
+
+/* ---- Signup profile step ------------------------------------------------ */
+/* Each step slides in from the side it was reached from. */
+@keyframes ob-from-right {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ob-from-left {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ob-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ob-shake {
+  0%, 100% { transform: none; }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(5px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+@keyframes ob-spin { to { transform: rotate(360deg); } }
+.ob-step-next { animation: ob-from-right 0.42s var(--ease-settle) both; }
+.ob-step-back { animation: ob-from-left 0.42s var(--ease-settle) both; }
+/* Children of a step rise in one after another. */
+.ob-stagger > * { animation: ob-rise 0.5s var(--ease-settle) both; }
+.ob-stagger > *:nth-child(2) { animation-delay: 0.05s; }
+.ob-stagger > *:nth-child(3) { animation-delay: 0.1s; }
+.ob-stagger > *:nth-child(4) { animation-delay: 0.15s; }
+.ob-stagger > *:nth-child(5) { animation-delay: 0.2s; }
+.ob-stagger > *:nth-child(n + 6) { animation-delay: 0.25s; }
+.ob-shake { animation: ob-shake 0.4s ease-in-out; }
+.ob-spinner {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 999px;
+  border: 2px solid rgb(255 255 255 / 0.35);
+  border-top-color: #fff;
+  animation: ob-spin 0.7s linear infinite;
+}
+
+/* A choice in a group of pills: lifts on hover, pops when chosen. */
+.ob-choice {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  background: var(--color-paper);
+  border: 1px solid rgb(33 37 41 / 0.18);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-settle), border-color 0.15s, background-color 0.2s, color 0.2s,
+    box-shadow 0.2s var(--ease-settle);
+}
+.ob-choice:hover { transform: translateY(-1px); border-color: var(--color-ink); box-shadow: 0 2px 0 rgb(33 37 41 / 0.85); }
+.ob-choice:active { transform: translateY(1px) scale(0.98); box-shadow: none; }
+.ob-choice:has(input:focus-visible) { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.ob-choice:has(input:checked) {
+  background: var(--color-blue);
+  border-color: var(--color-blue);
+  color: #fff;
+  animation: pin-pop 0.35s var(--ease-pop);
+}
+.ob-choice:has(input:checked):hover { box-shadow: 0 2px 0 var(--color-brand-ink); }
+.ob-choice input { position: absolute; opacity: 0; pointer-events: none; }
+.ob-choice .ob-tick {
+  display: inline-grid;
+  place-items: center;
+  width: 0;
+  overflow: hidden;
+  transition: width 0.2s var(--ease-settle);
+}
+.ob-choice:has(input:checked) .ob-tick { width: 1rem; }
+
+/* A big two-way choice (alumni or student). */
+.ob-card-choice {
+  position: relative;
+  display: block;
+  padding: 1rem 1.1rem;
+  text-align: left;
+  background: var(--color-paper);
+  border: 1.5px solid rgb(33 37 41 / 0.14);
+  border-radius: var(--radius-box);
+  cursor: pointer;
+  transition: transform 0.2s var(--ease-settle), border-color 0.2s, box-shadow 0.25s var(--ease-settle);
+}
+.ob-card-choice:hover { transform: translateY(-2px); box-shadow: var(--shadow-sheet); }
+.ob-card-choice:has(input:checked) { border-color: var(--color-blue); box-shadow: 0 0 0 3px rgb(1 110 210 / 0.18); }
+.ob-card-choice:has(input:focus-visible) { outline: 2px solid var(--color-blue); outline-offset: 2px; }
+.ob-card-choice input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* Fields: a soft lift on focus, red edge on error. */
+.ob-field { transition: border-color 0.15s, box-shadow 0.2s var(--ease-settle), transform 0.2s var(--ease-settle); }
+.ob-field:focus { transform: translateY(-1px); }
+.ob-field[aria-invalid="true"] { border-color: var(--color-pin); box-shadow: 0 0 0 3px rgb(200 49 44 / 0.15); }
+select.ob-field {
+  appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23212529' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.85rem center;
+  background-size: 1.1rem;
+}
+
+/* Revealed rows (the "Other" text box, the passing-out date) open smoothly. */
+.ob-reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 0.35s var(--ease-settle), opacity 0.25s;
+}
+.ob-reveal > * { min-height: 0; overflow: hidden; }
+.ob-reveal[data-open="true"] { grid-template-rows: 1fr; opacity: 1; }
+.ob-reveal[data-open="true"] > * { overflow: visible; }
+/* The live card beside the steps has already swung in on the welcome screen. */
+.ob-still .idcard-hang { animation: none; }
