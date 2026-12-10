@@ -117,6 +117,22 @@ text-only card, fetched once on the server (`src/lib/linkPreview.ts`): https
 only, no bare IP addresses, the host must resolve to public addresses, the
 connection is pinned to the checked address, every redirect is re-checked.
 
+### Messages: email when someone writes
+
+A new direct message emails the other person, like LinkedIn does
+(`0042_v2_message_emails`, `src/lib/messageEmail.ts`). A trigger leaves one
+waiting row per member and conversation; the app server collects them with the
+server secret whenever push is flushed (right after a message is sent, when a
+member opens the app, and in the daily job) and sends them through Resend with
+the same `RESEND_API_KEY` and `NEWSLETTER_FROM`. To avoid a flood:
+
+- at most one email per conversation every 3 hours,
+- none while the member is writing in that conversation (last 15 minutes),
+- none once the message has been read.
+
+Members switch it off at the foot of Messages or with the one-click link in
+every email (`/unsubscribe/messages`).
+
 ### Messages: typing, read receipts, who is online
 
 "Typing" and the online dots travel over private Realtime channels. Row Level
