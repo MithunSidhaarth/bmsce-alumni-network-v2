@@ -174,6 +174,7 @@ export type Privacy = {
   dm: "members" | "chapters" | "nobody";
   show_work: boolean;
   show_location: boolean;
+  /** Opt-in: missing means off. The LinkedIn link is shown on the profile only when true. */
   show_linkedin: boolean;
   /** Missing means on: other members see a green dot while this member is online. */
   show_online?: boolean;

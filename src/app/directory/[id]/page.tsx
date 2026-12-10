@@ -29,7 +29,7 @@ type Shown = Pick<
 >;
 
 
-const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_location: true, show_linkedin: true };
+const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_location: true, show_linkedin: false };
 
 export default async function MemberProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
