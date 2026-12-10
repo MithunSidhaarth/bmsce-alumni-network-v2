@@ -10,6 +10,7 @@ import { flushPush } from "@/app/push/actions";
 import { reportContent, reportMessage } from "@/app/moderation/actions";
 import { clockTime, dayKey, longDate } from "@/lib/format";
 import Avatar from "../Avatar";
+import ShareButton from "@/components/ShareButton";
 import Icon from "../Icon";
 import { OnlineDot, useOnline } from "../Presence";
 import { said } from "@/lib/fail";
@@ -377,7 +378,7 @@ export default function Thread({
                     <time dateTime={m.created_at}>{longDate(m.created_at)}</time>
                   </p>
                 )}
-                <div className={`group flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
+                <div className={`group flex items-center gap-1 ${mine ? "flex-row-reverse justify-start" : "justify-start"}`}>
                   <div
                     className={`max-w-[82%] whitespace-pre-wrap break-words px-3.5 py-2 text-[0.9375rem] leading-relaxed sm:max-w-[70%] ${
                       mine ? "bg-forest text-ivory" : "border border-ink/10 bg-paper"
@@ -395,7 +396,7 @@ export default function Thread({
                       type="button"
                       aria-label={`Report this message from ${other.full_name ?? "this member"}`}
                       title="Report this message to the admins"
-                      className="mb-1 shrink-0 rounded p-1 text-ink/50 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                      className="shrink-0 rounded p-1 text-ink/50 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
                       onClick={async () => {
                         const reason = window.prompt(
                           "Report this message to the admins. Tell them what is wrong. They will see this message and the few around it, nothing else in your chat."
@@ -411,6 +412,16 @@ export default function Thread({
                     >
                       <Icon name="flag" className="h-4 w-4" />
                     </button>
+                  )}
+                  {!m.state && (
+                    <ShareButton
+                      variant="icon"
+                      name="Share this message"
+                      href="/"
+                      title="From the BMSCE Alumni Network"
+                      text={`\u201C${m.body.length > 600 ? `${m.body.slice(0, 600).trimEnd()}\u2026` : m.body}\u201D`}
+                      className="shrink-0 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
+                    />
                   )}
                 </div>
                 {endsGroup && (
