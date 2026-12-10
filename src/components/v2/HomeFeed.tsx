@@ -148,7 +148,7 @@ export default async function HomeFeed({
       <div className="min-w-0">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="label-mono text-ink/70">{stampDate(now)} · Bengaluru time</p>
+            <p className="label-mono text-ink/70">{stampDate(now)}</p>
             <h1 className="mt-2 font-display text-[clamp(1.9rem,5vw,2.9rem)] leading-[0.98]">
               {greeting()}
               {first ? <>, <span className="serif-accent hl">{first}</span></> : null}.
