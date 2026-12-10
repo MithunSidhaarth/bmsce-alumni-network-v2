@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { COUNTRIES, INDIA_STATES, INDUSTRIES } from "@/lib/constants";
@@ -12,6 +12,7 @@ import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
 import Switch from "@/components/v2/Switch";
 import ProofUploader from "@/components/v2/ProofUploader";
+import { useTypeIn, useTypingPlaceholder } from "@/components/v2/Typewriter";
 
 // ---------------------------------------------------------------------------
 // The signup profile step. Five short screens, prefilled from the Google or
@@ -172,6 +173,17 @@ export default function ProfileWizard({
   const isStudent = userType === "student";
   const fromProvider = prefill.provider === "google" ? "Google" : prefill.provider === "linkedin_oidc" ? "LinkedIn" : null;
   const firstName = fullName.trim().split(/\s+/)[0] ?? "";
+
+  // Values the sign-in provider gave us type themselves in, once, the first
+  // time the member sees them; afterwards the fields are ordinary inputs.
+  const [autofillPlayed, setAutofillPlayed] = useState(false);
+  const typeName = Boolean(fromProvider && prefill.name && !initial?.full_name && !autofillPlayed);
+  const typeEmail = Boolean(fromProvider && !isCollegeEmail && !initialPersonalEmail && personalEmail && !autofillPlayed);
+  const onAutofillStart = useCallback(() => setAutofillPlayed(true), []);
+  const onNow = STEPS[step]?.key === "now";
+  const cityHint = useTypingPlaceholder(["Bengaluru", "Pune", "San Jose", "London", "Dubai"], started && onNow && !city);
+  const companyHint = useTypingPlaceholder(["Infosys", "Bosch", "Google", "ISRO", "My own startup"], started && onNow && !company);
+  const roleHint = useTypingPlaceholder(["Senior engineer", "Product manager", "Founder", "Design lead"], started && onNow && !jobTitle);
 
   const clear = (key: string) =>
     setErrors((e) => {
@@ -537,9 +549,12 @@ export default function ProfileWizard({
                       }}
                     />
                   </div>
-                  <Field id="ob-name" label="Full name" required error={errors.fullName}>
-                    <input
+                  <Field id="ob-name" label="Full name" required error={errors.fullName} tag={fromProvider && prefill.name && fullName === prefill.name ? fromProvider : null}>
+                    <TypeInInput
                       id="ob-name"
+                      typeIn={typeName}
+                      delayMs={350}
+                      onStart={onAutofillStart}
                       className="field ob-field"
                       value={fullName}
                       autoComplete="name"
@@ -553,10 +568,14 @@ export default function ProfileWizard({
                     label="Personal email"
                     required
                     error={errors.personalEmail}
+                    tag={fromProvider && !isCollegeEmail && personalEmail === email ? fromProvider : null}
                     hint={isCollegeEmail ? "Not your @bmsce.ac.in address: this is how we reach you after you graduate." : "Never shown on your profile."}
                   >
-                    <input
+                    <TypeInInput
                       id="ob-email"
+                      typeIn={typeEmail}
+                      delayMs={350 + (prefill.name?.length ?? 0) * 50 + 250}
+                      onStart={onAutofillStart}
                       type="email"
                       className="field ob-field"
                       value={personalEmail}
@@ -668,7 +687,7 @@ export default function ProfileWizard({
                         autoComplete="address-level2"
                         aria-invalid={Boolean(errors.city)}
                         onChange={(e) => { setCity(e.target.value); clear("city"); }}
-                        placeholder="Bengaluru"
+                        placeholder={cityHint}
                       />
                     </Field>
                     <Field id="ob-country" label="Country" required error={errors.country}>
@@ -701,10 +720,10 @@ export default function ProfileWizard({
                       <div className="rule-dashed" />
                       <div className="grid gap-5 sm:grid-cols-2">
                         <Field id="ob-company" label="Company" hint="Optional.">
-                          <input id="ob-company" className="field ob-field" value={company} autoComplete="organization" onChange={(e) => setCompany(e.target.value)} placeholder="Infosys" />
+                          <input id="ob-company" className="field ob-field" value={company} autoComplete="organization" onChange={(e) => setCompany(e.target.value)} placeholder={companyHint} />
                         </Field>
                         <Field id="ob-role" label="Role" hint="Optional.">
-                          <input id="ob-role" className="field ob-field" value={jobTitle} autoComplete="organization-title" onChange={(e) => setJobTitle(e.target.value)} placeholder="Senior engineer" />
+                          <input id="ob-role" className="field ob-field" value={jobTitle} autoComplete="organization-title" onChange={(e) => setJobTitle(e.target.value)} placeholder={roleHint} />
                         </Field>
                       </div>
                       <Field id="ob-industry" label="Field of work" hint="Optional. Members can filter the directory by it.">
@@ -888,12 +907,17 @@ export default function ProfileWizard({
 // Small building blocks
 // ---------------------------------------------------------------------------
 
-function Field({ id, label, required, hint, error, children }: { id: string; label: string; required?: boolean; hint?: string; error?: string; children: ReactNode }) {
+function Field({ id, label, required, hint, error, tag, children }: { id: string; label: string; required?: boolean; hint?: string; error?: string; tag?: string | null; children: ReactNode }) {
   return (
     <div>
       <label htmlFor={id} className="field-label">
         {label}
         {required && <span className="ml-1 text-pin" aria-hidden="true">*</span>}
+        {tag && (
+          <span className="autofill-tag">
+            <Icon name="spark" className="h-3 w-3" /> From {tag}
+          </span>
+        )}
       </label>
       {children}
       <p
@@ -903,6 +927,43 @@ function Field({ id, label, required, hint, error, children }: { id: string; lab
         {error ?? hint ?? ""}
       </p>
     </div>
+  );
+}
+
+// An input that types its provider-supplied value in on first show. The
+// member can type over it at any moment; the first keystroke ends the effect.
+function TypeInInput({
+  typeIn,
+  delayMs = 0,
+  onStart,
+  value,
+  onChange,
+  className = "",
+  ...rest
+}: Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange"> & {
+  typeIn: boolean;
+  delayMs?: number;
+  onStart?: () => void;
+  value: string;
+  onChange: (e: ChangeEvent<HTMLInputElement>) => void;
+}) {
+  const { shown, typing, stop } = useTypeIn(value, typeIn, delayMs);
+  useEffect(() => {
+    if (typeIn) onStart?.();
+    // Mount only.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return (
+    <input
+      {...rest}
+      value={shown ?? value}
+      aria-busy={typing || undefined}
+      className={`${className} ${typing ? "autofill-typing" : ""}`}
+      onChange={(e) => {
+        stop();
+        onChange(e);
+      }}
+    />
   );
 }
 

@@ -4,6 +4,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import AuthSplit from "@/components/AuthSplit";
 import CountUp from "@/components/CountUp";
+import { Typewriter } from "@/components/v2/Typewriter";
 import Reveal from "@/components/Reveal";
 import SpotlightCard from "@/components/SpotlightCard";
 import JoinPanel from "./JoinPanel";
@@ -55,7 +56,9 @@ export default async function JoinPage({ searchParams }: Props) {
                   New here
                 </p>
                 <h1 className="mt-4 font-display text-[2.75rem] leading-[0.98] tracking-tight">
-                  Join the <span className="italic text-accent">network.</span>
+                  Join the
+                  <br />
+                  <Typewriter words={["network.", "class of \u201998.", "Pune chapter.", "mentors."]} className="italic text-accent" />
                 </h1>
                 <p className="mt-3 max-w-xs font-sans text-sm leading-relaxed text-ivory/70">
                   Two minutes to set up, then the whole Network opens up.
@@ -105,10 +108,22 @@ export default async function JoinPage({ searchParams }: Props) {
                   <p className="font-sans text-xs font-medium uppercase tracking-[0.28em] text-ivory/70">
                     How it works
                   </p>
-                  <ol className="mt-5 flex flex-col gap-2 font-sans text-sm text-ivory/80">
-                    <li>1. Sign up and complete your profile.</li>
-                    <li>2. We confirm you&rsquo;re from BMSCE.</li>
-                    <li>3. You&rsquo;re in. Say hello to your class.</li>
+                  <ol className="steps-line mt-5 flex flex-col gap-4 font-sans text-sm text-ivory/80">
+                    {[
+                      ["Sign up and complete your profile.", "Two minutes, prefilled from Google or LinkedIn."],
+                      ["We confirm you\u2019re from BMSCE.", "College email, or an ID card or fee receipt."],
+                      ["You\u2019re in.", "Say hello to your class."],
+                    ].map(([t, d], i) => (
+                      <li key={t} className="relative flex items-start gap-4">
+                        <span className="relative z-10 grid h-[1.85rem] w-[1.85rem] shrink-0 place-items-center rounded-full bg-white font-sans text-xs font-bold text-brand-ink">
+                          {i + 1}
+                        </span>
+                        <span className="pt-1">
+                          <span className="block font-semibold text-ivory">{t}</span>
+                          <span className="block text-ivory/70">{d}</span>
+                        </span>
+                      </li>
+                    ))}
                   </ol>
                 </div>
               </>

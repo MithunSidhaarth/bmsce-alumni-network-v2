@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import EmailSignIn from "./EmailSignIn";
+import Icon from "@/components/v2/Icon";
 
 type Props = {
   userType?: "alumni" | "student";
@@ -42,33 +43,51 @@ export default function LoginButtons({
 
   return (
     <div className="flex flex-col gap-3">
-      <button
-        type="button"
+      <ProviderButton
         onClick={() => signIn("google")}
         disabled={loading !== null}
-        className="inline-flex items-center justify-center gap-3 rounded-sm border border-gold/40 bg-ivory-dim/40 px-6 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:border-gold hover:bg-ivory-dim disabled:opacity-60"
-      >
-        <GoogleMark />
-        {loading === "google" ? "Redirecting…" : `${verb} with Google`}
-      </button>
-      <button
-        type="button"
+        loading={loading === "google"}
+        mark={<GoogleMark />}
+        label={`${verb} with Google`}
+      />
+      <ProviderButton
         onClick={() => signIn("linkedin_oidc")}
         disabled={loading !== null}
-        className="inline-flex items-center justify-center gap-3 rounded-sm border border-gold/40 bg-ivory-dim/40 px-6 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:border-gold hover:bg-ivory-dim disabled:opacity-60"
-      >
-        <LinkedInMark />
-        {loading === "linkedin_oidc" ? "Redirecting…" : `${verb} with LinkedIn`}
-      </button>
+        loading={loading === "linkedin_oidc"}
+        mark={<LinkedInMark />}
+        label={`${verb} with LinkedIn`}
+      />
 
       {mode === "join" ? null : <EmailSignIn userType={userType} next={next} />}
     </div>
   );
 }
 
+function ProviderButton({
+  onClick,
+  disabled,
+  loading,
+  mark,
+  label,
+}: {
+  onClick: () => void;
+  disabled: boolean;
+  loading: boolean;
+  mark: React.ReactNode;
+  label: string;
+}) {
+  return (
+    <button type="button" onClick={onClick} disabled={disabled} aria-busy={loading} className="auth-btn">
+      <span className="auth-mark">{loading ? <span className="ob-spinner" aria-hidden="true" /> : mark}</span>
+      <span>{loading ? "Taking you there…" : label}</span>
+      <Icon name="arrow" className="auth-go h-4 w-4" />
+    </button>
+  );
+}
+
 function GoogleMark() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[1.1rem] w-[1.1rem]" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1Z"
@@ -91,7 +110,7 @@ function GoogleMark() {
 
 function LinkedInMark() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-[1.1rem] w-[1.1rem]" aria-hidden="true">
       <path
         fill="#0A66C2"
         d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28ZM5.34 7.43a2.07 2.07 0 1 1 0-4.14 2.07 2.07 0 0 1 0 4.14ZM7.12 20.45H3.55V9h3.57v11.45ZM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0Z"

@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import Icon from "@/components/v2/Icon";
+import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
 // Email sign-in for existing members: a one-time login link (default) or a
 // password, plus "Forgot password?". All three go through Supabase Auth and
@@ -25,6 +26,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>("link");
   const [email, setEmail] = useState("");
+  const emailHint = useTypingPlaceholder(["you@gmail.com", "you@outlook.com", "you@yahoo.com", "you@company.com"], open && !email);
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -218,7 +220,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
             autoComplete="email"
             inputMode="email"
             autoFocus
-            placeholder="you@example.com"
+            placeholder={emailHint}
             value={email}
             aria-invalid={Boolean(error) && view !== "password"}
             onChange={(e) => {
