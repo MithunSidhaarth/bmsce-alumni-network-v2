@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
 import OnboardingForm from "@/app/onboarding/OnboardingForm";
 import ProfileSettings from "@/components/v2/ProfileSettings";
+import DigestToggle from "@/components/v2/DigestToggle";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, EducationEntry } from "@/lib/types";
 
@@ -41,6 +42,8 @@ export default async function EditProfilePage() {
     .eq("profile_id", user.id)
     .order("year", { ascending: false })
     .returns<EducationEntry[]>();
+
+  const { data: digestOn } = await supabase.rpc("digest_mine");
 
   return (
     <>
@@ -84,6 +87,7 @@ export default async function EditProfilePage() {
                 isStudent={profile.user_type === "student"}
               />
             )}
+            <DigestToggle initialOn={digestOn === true} />
             <div className="mt-8">
               <DeviceSetup />
             </div>

@@ -98,8 +98,13 @@ with `Authorization: Bearer $CRON_SECRET`.
 Admins pick published articles, preview the email, and send it or schedule it
 (`/api/cron/digests`, daily). Delivery uses Resend. Without `RESEND_API_KEY`
 and `NEWSLETTER_FROM` a send is recorded as failed with that reason: the
-dashboard never reports a delivery that did not happen. Subscribers opt in
-with a consent checkbox and every email has a one-click unsubscribe link.
+dashboard never reports a delivery that did not happen.
+
+There is no public signup form. Every member is subscribed once their sign-in
+email address is confirmed (`digest_auto_subscribe`, a trigger on
+`auth.users`). They can switch it off in **Edit profile** (`digest_set_mine`)
+and every email has a one-click unsubscribe link. Someone who unsubscribed is
+never put back automatically.
 
 ### Posts: asks and offers, polls, mentions, link cards
 
@@ -204,7 +209,7 @@ These cannot be set from code:
 
 ```bash
 npm run build     # type-checks and builds every route
-npm run verify    # 115 end-to-end checks against the real database
+npm run verify    # 120 end-to-end checks against the real database
 ```
 
 `scripts/verify.mjs` signs in as three test accounts and checks permissions,

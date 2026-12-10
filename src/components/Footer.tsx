@@ -3,7 +3,6 @@
 import Link from "next/link";
 import ThemeToggle from "./v2/ThemeToggle";
 import { useAuth } from "./AuthProvider";
-import SubscribeForm from "./v2/SubscribeForm";
 import { useSiteFlags } from "./SiteFlags";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
@@ -73,15 +72,6 @@ export default function Footer() {
             <p className="mt-5 max-w-[14ch] font-display text-[clamp(2.4rem,6vw,4.25rem)] font-extrabold leading-[0.92] tracking-tight">
               Once BMSCE. <span className="serif-accent text-lime">Always</span> BMSCE.
             </p>
-            {blogEnabled && (
-              <div className="mt-9 max-w-md">
-                <p className="text-sm font-semibold">Stories from the Network, in your inbox</p>
-                <p className="mt-1 text-sm text-ivory/70">
-                  A digest of new Blog &amp; Insights articles. Unsubscribe in one click.
-                </p>
-                <SubscribeForm source="footer" tone="dark" />
-              </div>
-            )}
           </div>
 
           <div className="flex flex-wrap gap-x-10 gap-y-10 lg:justify-end">

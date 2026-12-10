@@ -232,14 +232,17 @@ try {
   check("restoring the account restores posting", !(await alum.client.from("post_comments").insert({ post_id: pid, author_id: alum.id, body: "[verify] back" })).error);
 
   console.log("\nNewsletter");
-  const email = `verify.${Date.now()}@bmsce-alumni.test`;
-  check("anyone can subscribe with a valid address", (await anon.rpc("newsletter_subscribe", { p_email: email, p_source: "verify" })).data === "subscribed");
-  check("an invalid address is rejected", Boolean((await anon.rpc("newsletter_subscribe", { p_email: "not-an-email", p_source: "verify" })).error));
-  const sub = await admin.client.from("newsletter_subscribers").select("id, unsubscribe_token").eq("email", email).single();
+  check("the public signup is closed", Boolean((await anon.rpc("newsletter_subscribe", { p_email: `verify.${Date.now()}@bmsce-alumni.test`, p_source: "verify" })).error));
+  check("a visitor cannot use the member switch", Boolean((await anon.rpc("digest_set_mine", { p_on: true })).error));
+  const wasOn = (await alum.client.rpc("digest_mine")).data === true;
+  check("a member can switch the digest on", (await alum.client.rpc("digest_set_mine", { p_on: true })).data === "subscribed");
+  check("the member sees it is on", (await alum.client.rpc("digest_mine")).data === true);
+  const sub = await alum.client.from("newsletter_subscribers").select("id, unsubscribe_token").eq("profile_id", alum.id).single();
   check("a wrong token unsubscribes nobody", (await anon.rpc("newsletter_unsubscribe", { p_token: "00000000-0000-0000-0000-000000000000" })).data === false);
   check("the emailed token unsubscribes", (await anon.rpc("newsletter_unsubscribe", { p_token: sub.data?.unsubscribe_token })).data === true);
+  check("the member sees it is off", (await alum.client.rpc("digest_mine")).data === false);
   check("a non-admin cannot claim a digest", Boolean((await alum.client.rpc("digest_claim", { p_secret: null, p_digest: null })).error));
-  await admin.client.from("newsletter_subscribers").delete().eq("id", sub.data?.id);
+  await alum.client.rpc("digest_set_mine", { p_on: wasOn });
 
   // The newer features, in a block of their own so names cannot clash with the checks above.
   {
