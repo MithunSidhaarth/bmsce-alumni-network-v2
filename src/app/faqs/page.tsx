@@ -3,6 +3,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
 import Reveal from "@/components/Reveal";
+import JsonLd, { faqLd } from "@/lib/seo";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/faqs" },
@@ -11,7 +12,7 @@ export const metadata: Metadata = {
     "Answers to common questions about joining the BMSCE Alumni Network, verification, the directory, chapters, and events.",
 };
 
-const FAQS = [
+export const FAQS = [
   {
     q: "Who can join the BMSCE Alumni Network?",
     a: "Any graduate of B.M.S. College of Engineering. Current students can also create an account and keep it after graduation.",
@@ -54,6 +55,8 @@ export default function FaqsPage() {
   return (
     <>
       <Nav />
+      {/* The same questions the page shows, in the form Google reads. */}
+      <JsonLd data={faqLd(FAQS)} />
       <main>
         <section id="top">
           <div className="mx-auto max-w-3xl px-6 pb-24 pt-20 md:px-10 md:pt-28">
