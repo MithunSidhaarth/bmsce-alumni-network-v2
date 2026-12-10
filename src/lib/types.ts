@@ -43,6 +43,11 @@ export type Profile = {
   usn: string | null;
   /** The member's BMSCE degree (BE, MTech...), if they chose to say. */
   degree: string | null;
+  /** How the member found the Network, from the signup step. */
+  heard_from?: HeardFrom | null;
+  heard_from_other?: string | null;
+  /** Set when the member finished the signup profile step; null if they skipped it. */
+  profile_completed_at?: string | null;
   last_seen_at: string | null;
   created_at: string;
   updated_at: string;
@@ -172,9 +177,14 @@ export type EducationEntry = {
 // ---------------------------------------------------------------------------
 // v2
 // ---------------------------------------------------------------------------
+export type HeardFrom = "friend" | "whatsapp" | "linkedin" | "instagram" | "email" | "event" | "faculty" | "other";
+
 export type Privacy = {
   dm: "members" | "chapters" | "nobody";
+  /** Company and role ("current posting"). */
   show_work: boolean;
+  /** Field of work (industry). Missing means on. */
+  show_industry?: boolean;
   show_location: boolean;
   /** Opt-in: missing means off. The LinkedIn link is shown on the profile only when true. */
   show_linkedin: boolean;

@@ -11,7 +11,7 @@ const SHORT: Record<string, string> = {
 };
 
 /** The degrees a member can pick. Must match the check on profiles.degree. */
-export const DEGREES = ["BE", "BArch", "BTech", "ME", "MTech", "MBA", "MCA", "MSc", "PhD"] as const;
+export const DEGREES = ["BE", "BArch", "BTech", "ME", "MTech", "MBA", "MCA", "MSc", "PhD", "Other"] as const;
 
 /**
  * A member's class, in the house style (Brand Guidelines, p. 22):
@@ -19,7 +19,7 @@ export const DEGREES = ["BE", "BArch", "BTech", "ME", "MTech", "MBA", "MCA", "MS
  */
 export function classOf(p: { degree?: string | null; branch?: string | null; graduation_year?: number | null }): string | null {
   if (!p.graduation_year) return null;
-  if (!p.degree) return `Class of ${p.graduation_year}`;
+  if (!p.degree || p.degree === "Other") return `Class of ${p.graduation_year}`;
   const branch = p.branch && p.branch !== "Other" ? (SHORT[p.branch] ?? p.branch) : null;
   // An apostrophe, not an opening quote, before the two-digit year.
   return [p.degree, branch, `’${String(p.graduation_year).slice(-2)}`].filter(Boolean).join(" ");

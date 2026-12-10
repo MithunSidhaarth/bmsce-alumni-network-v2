@@ -30,7 +30,7 @@ type Shown = Pick<
 >;
 
 
-const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_location: true, show_linkedin: false };
+const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_industry: true, show_location: true, show_linkedin: false };
 
 export default async function MemberProfilePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -68,6 +68,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   const privacy = { ...DEFAULT_PRIVACY, ...(p.privacy ?? {}) };
   const all = own || isAdmin;
   const showWork = all || privacy.show_work;
+  const showIndustry = all || privacy.show_industry !== false;
   const showLocation = all || privacy.show_location;
   const showLinkedin = all || privacy.show_linkedin;
   const isStudent = p.user_type === "student";
@@ -206,7 +207,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
         </div>
 
           <aside className="flex flex-col gap-7 lg:col-start-1 lg:row-start-2">
-            {showWork && p.industry && <Block title="Industry"><p className="text-sm">{p.industry}</p></Block>}
+            {showIndustry && p.industry && <Block title="Field of work"><p className="text-sm">{p.industry}</p></Block>}
             {p.skills.length > 0 && (
               <Block title="Skills"><Tags items={p.skills} /></Block>
             )}

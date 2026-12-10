@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import Eyebrow from "@/components/Eyebrow";
-import OnboardingForm from "./OnboardingForm";
+import type { User } from "@supabase/supabase-js";
+import ProfileWizard, { type Prefill } from "./ProfileWizard";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile, EducationEntry } from "@/lib/types";
+import { COUNTRIES } from "@/lib/constants";
+import type { Profile } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Complete your profile: BMSCE Alumni Network",
+  title: "Your profile: BMSCE Alumni Network",
 };
 
 export default async function OnboardingPage({
@@ -35,7 +36,8 @@ export default async function OnboardingPage({
     .eq("id", user.id)
     .single<Profile>();
 
-  if (profile?.onboarded) redirect("/");
+  // Finished profiles go home; skipped ones can come back and finish.
+  if (profile?.onboarded && profile.profile_completed_at) redirect("/");
 
   const { data: contact } = await supabase
     .from("member_contacts")
@@ -43,43 +45,52 @@ export default async function OnboardingPage({
     .eq("member_id", user.id)
     .maybeSingle();
 
-  const { data: education } = await supabase
-    .from("education_entries")
-    .select("*")
-    .eq("profile_id", user.id)
-    .order("year", { ascending: false })
-    .returns<EducationEntry[]>();
-
   return (
     <>
       <Nav />
       <main>
-        <section id="top">
-          <div className="mx-auto max-w-2xl px-6 pb-24 pt-16 md:pt-24">
-            <Eyebrow>Welcome</Eyebrow>
-            <h1 className="slash mt-6 font-display text-[clamp(2.25rem,6vw,3.5rem)] leading-[1.02] tracking-tight text-ink">
-              Complete your profile.
-            </h1>
-            <p className="mt-5 max-w-xl font-sans text-base leading-relaxed text-ink/70">
-              A few details so the Network knows who you are. Alumni profiles are
-              reviewed before they appear in the directory.
-            </p>
-            <div className="mt-10">
-              <OnboardingForm
-                userId={user.id}
-                initial={profile}
-                initialPersonalEmail={
-                  (contact?.personal_email as string) ?? ""
-                }
-                email={user.email ?? ""}
-                initialEducation={education ?? []}
-                requestedUserType={requestedType}
-              />
-            </div>
+        <section id="top" className="relative overflow-hidden">
+          <div className="mx-auto max-w-[1080px] px-5 pb-24 pt-12 md:px-8 md:pt-20">
+            <ProfileWizard
+              userId={user.id}
+              email={user.email ?? ""}
+              initial={profile}
+              initialPersonalEmail={(contact?.personal_email as string) ?? ""}
+              prefill={prefillFrom(user)}
+              requestedUserType={requestedType}
+            />
           </div>
         </section>
       </main>
       <Footer />
     </>
   );
+}
+
+// What the sign-in provider shared. Google and LinkedIn both give a name and a
+// picture; LinkedIn also gives a locale, which carries a country. LinkedIn's
+// sign-in does not share education or work history.
+function prefillFrom(user: User): Prefill {
+  const m = (user.user_metadata ?? {}) as Record<string, unknown>;
+  const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+  const photo = str(m.avatar_url) ?? str(m.picture);
+  let region: string | null = null;
+  const locale = m.locale;
+  if (typeof locale === "string") region = locale.split(/[-_]/)[1] ?? null;
+  else if (locale && typeof locale === "object") region = str((locale as { country?: unknown }).country);
+  let country: string | null = null;
+  if (region && /^[A-Za-z]{2}$/.test(region)) {
+    try {
+      const name = new Intl.DisplayNames(["en"], { type: "region" }).of(region.toUpperCase()) ?? null;
+      country = name && COUNTRIES.includes(name) ? name : null;
+    } catch {
+      country = null;
+    }
+  }
+  return {
+    provider: str(user.app_metadata?.provider) ?? "email",
+    name: str(m.full_name) ?? str(m.name) ?? ([str(m.given_name), str(m.family_name)].filter(Boolean).join(" ") || null),
+    photo: photo && /^https:\/\//.test(photo) ? photo : null,
+    country,
+  };
 }
