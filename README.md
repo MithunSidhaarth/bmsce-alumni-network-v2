@@ -252,6 +252,23 @@ These cannot be set from code:
 - Links use the PKCE flow, so they work in the browser where they were asked
   for. Each works once, for about an hour (Supabase's default).
 
+### Proof of studying at BMSCE
+
+Members who did not sign up with an `@bmsce.ac.in` address upload proof
+(college ID card, fee receipt, transcript or other) in the onboarding
+"Verify" step or later on `/profile` (`0046_v2_verification_proof`,
+`src/components/v2/ProofUploader.tsx`). An optional LinkedIn URL sits beside
+it as a second signal.
+
+- Files go to the **private** `verification-proofs` bucket, in the member's
+  own folder. Storage policies let only that member and admins read them;
+  there is no public URL. The admin queue shows them through signed links that
+  expire after 10 minutes.
+- The bucket accepts JPEG, PNG, WebP, HEIC and PDF up to 10 MB; a member can
+  hold at most 5 files.
+- Approving a member deletes their proof files. Rejecting keeps them, with the
+  admin's note shown to the member, so they can add a clearer one.
+
 ## Checks
 
 ```bash

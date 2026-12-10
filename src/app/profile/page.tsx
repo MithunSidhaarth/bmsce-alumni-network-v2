@@ -12,6 +12,7 @@ import LinkedInBadge from "@/components/LinkedInBadge";
 import VerifyLinkedIn from "./VerifyLinkedIn";
 import IdCard from "@/components/v2/IdCard";
 import { deptLine, idLines, classOf } from "@/lib/dept";
+import ProofUploader from "@/components/v2/ProofUploader";
 
 export const metadata: Metadata = {
   title: "My profile: BMSCE Alumni Network",
@@ -63,6 +64,10 @@ export default async function ProfilePage() {
     .join(" · ");
 
   const banner = statusBanner(profile);
+  // Members without a college address send proof for the admin team here.
+  const needsProof =
+    profile.verification_status !== "verified" &&
+    !(user.email ?? "").toLowerCase().endsWith("@bmsce.ac.in");
 
   return (
     <>
@@ -88,6 +93,22 @@ export default async function ProfilePage() {
                   {banner.text}
                 </p>
               </div>
+            )}
+
+            {needsProof && (
+              <section aria-labelledby="proof-h" className="sheet mt-6 px-5 py-6 sm:px-7">
+                <p className="label-mono text-accent">Verification</p>
+                <h2 id="proof-h" className="mt-2 font-display text-2xl leading-tight text-ink">
+                  Show us you&rsquo;re from BMSCE.
+                </h2>
+                <p className="mt-1.5 max-w-xl text-sm text-ink/70">
+                  One document is enough: your college ID card, a fee receipt or a transcript. An admin checks it against
+                  your name, year and branch, then approves you.
+                </p>
+                <div className="mt-6">
+                  <ProofUploader userId={user.id} compact />
+                </div>
+              </section>
             )}
 
             {/* Your college ID card, as it was printed. It turns over. */}

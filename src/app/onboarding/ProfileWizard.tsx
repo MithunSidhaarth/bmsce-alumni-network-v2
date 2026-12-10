@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { COUNTRIES, INDIA_STATES, INDUSTRIES } from "@/lib/constants";
@@ -11,6 +11,7 @@ import type { HeardFrom, Privacy, Profile, UserType } from "@/lib/types";
 import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
 import Switch from "@/components/v2/Switch";
+import ProofUploader from "@/components/v2/ProofUploader";
 
 // ---------------------------------------------------------------------------
 // The signup profile step. Five short screens, prefilled from the Google or
@@ -67,11 +68,12 @@ const HEARD_CHOICES: { value: HeardFrom; label: string }[] = [
   { value: "other", label: "Other" },
 ];
 
-const STEPS = [
+const ALL_STEPS = [
   { key: "you", title: "You", heading: "First, the basics.", sub: "How you appear to everyone in the Network." },
   { key: "bmsce", title: "BMSCE", heading: "Your time at BMSCE.", sub: "Batchmates find each other by year, degree and branch." },
   { key: "now", title: "Now", heading: "Where life has taken you.", sub: "City is required. Work details are up to you." },
   { key: "extras", title: "Extras", heading: "A couple of finishing touches.", sub: "Both optional, both helpful." },
+  { key: "verify", title: "Verify", heading: "Show us you\u2019re from BMSCE.", sub: "You signed up without a college email, so an admin checks one document before approving you." },
   { key: "show", title: "Visibility", heading: "Choose what members see.", sub: "You can change any of this later in Edit profile." },
 ] as const;
 
@@ -100,6 +102,9 @@ export default function ProfileWizard({
   const supabase = useMemo(() => createClient(), []);
   const isCollegeEmail = email.trim().toLowerCase().endsWith("@bmsce.ac.in");
   const thisYear = new Date().getFullYear();
+  // Members without a college address prove they studied at BMSCE.
+  const needsProof = !isCollegeEmail && initial?.verification_status !== "verified";
+  const STEPS = useMemo(() => ALL_STEPS.filter((x) => x.key !== "verify" || needsProof), [needsProof]);
 
   // ---- state, prefilled from the profile row, then the sign-in provider ---
   const [step, setStep] = useState(0);
@@ -132,6 +137,8 @@ export default function ProfileWizard({
   const [linkedin, setLinkedin] = useState(initial?.linkedin_url ?? "");
   const [heardFrom, setHeardFrom] = useState<HeardFrom | "">(initial?.heard_from ?? "");
   const [heardOther, setHeardOther] = useState(initial?.heard_from_other ?? "");
+  const [proofCount, setProofCount] = useState(0);
+  const [proofLater, setProofLater] = useState(false);
 
   const basePrivacy: Privacy = {
     dm: "members",
@@ -144,6 +151,18 @@ export default function ProfileWizard({
   const [privacy, setPrivacy] = useState<Privacy>(basePrivacy);
 
   const [errors, setErrors] = useState<Errors>({});
+  const onProofCount = useCallback((n: number) => {
+    setProofCount(n);
+    if (n > 0) {
+      setProofLater(false);
+      setErrors((e) => {
+        if (!e.proof) return e;
+        const next = { ...e };
+        delete next.proof;
+        return next;
+      });
+    }
+  }, []);
   const [shake, setShake] = useState(0);
   const [saving, setSaving] = useState<"" | "finish" | "skip">("");
   const [failure, setFailure] = useState<string | null>(null);
@@ -193,6 +212,11 @@ export default function ProfileWizard({
       const li = normalizeLinkedInUrl(linkedin);
       if (!li.ok) e.linkedin = li.error;
       if (heardFrom === "other" && !heardOther.trim()) e.heardOther = "Tell us where, in a few words.";
+    }
+    if (key === "verify") {
+      if (proofCount === 0 && !proofLater) e.proof = "Upload one document, or choose to send it later.";
+      const li = normalizeLinkedInUrl(linkedin);
+      if (!li.ok) e.linkedin = li.error;
     }
     return e;
   };
@@ -358,6 +382,8 @@ export default function ProfileWizard({
         <p className="mx-auto mt-4 max-w-md text-ink/70">
           {initial?.verification_status === "verified"
             ? "Your profile is live in the Alumni Network."
+            : needsProof && proofCount === 0
+            ? "Upload your proof from your profile page whenever you are ready: an admin approves you once it is in. You can look around in the meantime."
             : "An admin will review your profile shortly. You can look around in the meantime."}
           {finished.emailMoved && (
             <> We sent a link to <span className="font-semibold text-ink">{personalEmail.trim()}</span>: open it to make that your sign-in email.</>
@@ -386,7 +412,7 @@ export default function ProfileWizard({
             let&rsquo;s make your profile look good.
           </h1>
           <p className="mt-5 max-w-lg text-[1.0625rem] leading-relaxed text-ink/70">
-            Five quick screens, about two minutes. Batchmates find you by your year and branch, and a complete profile is
+            {STEPS.length === 6 ? "Six" : "Five"} quick screens, about two minutes. Batchmates find you by your year and branch, and a complete profile is
             reviewed faster.
           </p>
           {fromProvider && (
@@ -732,6 +758,53 @@ export default function ProfileWizard({
                       {errors.heardOther && <p className="mt-1.5 text-xs text-pin">{errors.heardOther}</p>}
                     </Reveal>
                   </div>
+                </>
+              )}
+
+              {s.key === "verify" && (
+                <>
+                  <ProofUploader userId={userId} onCountChange={onProofCount} />
+                  <div className="sheet px-5 py-4 sm:px-6">
+                    <div className="flex items-start gap-3">
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-blue/10 text-blue">
+                        <Icon name="link" className="h-4 w-4" />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold">
+                          {normalizeLinkedInUrl(linkedin).ok && linkedin.trim() ? "Your LinkedIn helps too." : "Add your LinkedIn as a second check"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-ink/60">
+                          Optional. If it lists BMSCE, the admin can confirm you in seconds. Only admins see it unless you choose to show it.
+                        </p>
+                        <input
+                          aria-label="LinkedIn profile"
+                          className="field ob-field mt-3"
+                          inputMode="url"
+                          autoComplete="url"
+                          maxLength={LINKEDIN_URL_MAX}
+                          value={linkedin}
+                          aria-invalid={Boolean(errors.linkedin)}
+                          onChange={(e) => { setLinkedin(e.target.value); clear("linkedin"); }}
+                          placeholder="linkedin.com/in/your-name"
+                        />
+                        {errors.linkedin && <p role="alert" className="mt-1.5 text-xs text-pin">{errors.linkedin}</p>}
+                      </div>
+                    </div>
+                  </div>
+                  <label className={`flex cursor-pointer items-start gap-3 text-sm transition-opacity ${proofCount > 0 ? "pointer-events-none opacity-40" : ""}`}>
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 h-4 w-4 accent-[var(--color-blue)]"
+                      checked={proofLater}
+                      disabled={proofCount > 0}
+                      onChange={(e) => { setProofLater(e.target.checked); clear("proof"); }}
+                    />
+                    <span>
+                      <span className="font-semibold">I&rsquo;ll send it later.</span>{" "}
+                      <span className="text-ink/60">You can upload it from your profile page. Approval waits until then.</span>
+                    </span>
+                  </label>
+                  {errors.proof && <p role="alert" className="-mt-3 text-xs text-pin">{errors.proof}</p>}
                 </>
               )}
 

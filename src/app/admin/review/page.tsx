@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import AdminList from "../AdminList";
+import AdminList, { type ProofDoc } from "../AdminList";
 import CareersToggle from "../CareersToggle";
 import { createClient } from "@/lib/supabase/server";
 import BlogToggle from "../BlogToggle";
@@ -81,6 +81,36 @@ export default async function AdminPage({
     const { data: rows } = await supabase.rpc("admin_signin_methods", { p_ids: memberList.map((m) => m.id) });
     for (const r of (rows ?? []) as { id: string; provider: string; email: string | null; email_confirmed: boolean }[])
       methods[r.id] = { provider: r.provider, email: r.email, confirmed: r.email_confirmed };
+  }
+
+  // Proof documents (ID cards, fee receipts, transcripts) sit in a private
+  // bucket. Admins get links that expire in 10 minutes; nothing is public.
+  const proofs: Record<string, ProofDoc[]> = {};
+  if (memberList.length && active.key !== "verified") {
+    const { data: docs } = await supabase
+      .from("verification_documents")
+      .select("id, member_id, kind, path, file_name, mime_type, size_bytes, created_at")
+      .in("member_id", memberList.map((m) => m.id))
+      .order("created_at", { ascending: true });
+    const rows = (docs ?? []) as (Omit<ProofDoc, "url"> & { member_id: string; path: string })[];
+    const signed = new Map<string, string>();
+    if (rows.length) {
+      const { data: urls } = await supabase.storage
+        .from("verification-proofs")
+        .createSignedUrls(rows.map((r) => r.path), 600);
+      for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
+    }
+    for (const r of rows) {
+      (proofs[r.member_id] ??= []).push({
+        id: r.id,
+        kind: r.kind,
+        file_name: r.file_name,
+        mime_type: r.mime_type,
+        size_bytes: r.size_bytes,
+        created_at: r.created_at,
+        url: signed.get(r.path) ?? null,
+      });
+    }
   }
 
   const [careersEnabled, blogEnabled] = await Promise.all([getCareersEnabled(), getBlogEnabled()]);
@@ -174,7 +204,7 @@ export default async function AdminPage({
       </div>
 
       <div className="mt-8">
-        <AdminList members={memberList} contacts={contacts} methods={methods} tab={active.key} />
+        <AdminList members={memberList} contacts={contacts} methods={methods} proofs={proofs} tab={active.key} />
       </div>
 
       {/* Site settings */}

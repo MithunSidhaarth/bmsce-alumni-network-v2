@@ -11,11 +11,74 @@ import {
   promoteToAdmin,
 } from "./actions";
 import { said } from "@/lib/fail";
+import Icon from "@/components/v2/Icon";
+import { PROOF_KIND_LABEL, type ProofKind } from "@/components/v2/ProofUploader";
 
 type Tab = "pending" | "rejected" | "verified";
 
 type Contact = { personal_email: string | null; college_email: string | null };
 type Method = { provider: string; email: string | null; confirmed: boolean };
+
+export type ProofDoc = {
+  id: string;
+  kind: ProofKind;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  created_at: string;
+  /** Signed link, valid for 10 minutes from page load. */
+  url: string | null;
+};
+
+const IMAGE_INLINE = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+// The documents a member sent to prove they studied at BMSCE. Links are signed
+// and short-lived, so a stale page asks for a reload instead of failing oddly.
+function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: boolean }) {
+  if (!docs.length) {
+    if (collegeEmail) return null;
+    return (
+      <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-cloud/70 px-3 py-1.5 font-sans text-xs text-ink/70">
+        <Icon name="clock" className="h-3.5 w-3.5" /> No proof uploaded yet
+      </p>
+    );
+  }
+  return (
+    <div className="mt-4">
+      <p className="label-mono text-ink/60">Proof · {docs.length} file{docs.length === 1 ? "" : "s"}</p>
+      <ul className="mt-2 flex flex-wrap gap-2.5">
+        {docs.map((d) => (
+          <li key={d.id}>
+            <a
+              href={d.url ?? undefined}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              aria-disabled={!d.url}
+              title={d.url ? `Open ${d.file_name}` : "Link expired: reload the page"}
+              className="group flex w-44 items-center gap-2.5 rounded-xl border border-gold/30 bg-ivory/70 p-2 transition-all duration-200 hover:-translate-y-0.5 hover:border-oxblood/40 hover:shadow-[var(--shadow-sheet)] aria-disabled:pointer-events-none aria-disabled:opacity-50"
+            >
+              <span className="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-lg bg-ivory-dim">
+                {d.url && IMAGE_INLINE.has(d.mime_type) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={d.url} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-110" />
+                ) : (
+                  <span className="font-sans text-[0.625rem] font-bold uppercase tracking-wider text-oxblood">
+                    {d.mime_type === "application/pdf" ? "PDF" : "HEIC"}
+                  </span>
+                )}
+              </span>
+              <span className="min-w-0">
+                <span className="block truncate font-sans text-xs font-semibold text-ink">{PROOF_KIND_LABEL[d.kind] ?? "Proof"}</span>
+                <span className="block truncate font-sans text-[0.6875rem] text-ink/60">{d.file_name}</span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 const METHOD_LABEL: Record<string, string> = { google: "Google", linkedin_oidc: "LinkedIn", email: "Email sign-up" };
 
@@ -49,11 +112,13 @@ export default function AdminList({
   members,
   contacts,
   methods = {},
+  proofs = {},
   tab,
 }: {
   members: Profile[];
   contacts: Record<string, Contact>;
   methods?: Record<string, Method>;
+  proofs?: Record<string, ProofDoc[]>;
   tab: Tab;
 }) {
   if (members.length === 0) {
@@ -78,6 +143,7 @@ export default function AdminList({
           member={m}
           contact={contacts[m.id]}
           method={methods[m.id]}
+          proofs={proofs[m.id] ?? []}
           tab={tab}
         />
       ))}
@@ -89,11 +155,13 @@ function MemberCard({
   member,
   contact,
   method,
+  proofs,
   tab,
 }: {
   member: Profile;
   contact?: Contact;
   method?: Method;
+  proofs: ProofDoc[];
   tab: Tab;
 }) {
   const [pending, startTransition] = useTransition();
@@ -170,17 +238,23 @@ function MemberCard({
                 <span>{contact.personal_email}</span>
               )}
               {contact?.college_email && <span>{contact.college_email}</span>}
-              {linkedinHref && (
-                <a
-                  href={linkedinHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-oxblood underline decoration-accent underline-offset-2"
-                >
-                  LinkedIn
-                </a>
-              )}
             </div>
+            {linkedinHref && (
+              <a
+                href={linkedinHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-blue/30 bg-blue/5 px-3 py-1.5 font-sans text-xs font-semibold text-blue transition-colors hover:bg-blue/10"
+              >
+                <Icon name="link" className="h-3.5 w-3.5" /> Check LinkedIn for BMSCE
+              </a>
+            )}
+            {tab !== "verified" && (
+              <ProofStrip
+                docs={proofs}
+                collegeEmail={Boolean(method?.email?.toLowerCase().endsWith("@bmsce.ac.in") || contact?.college_email)}
+              />
+            )}
             {member.rejection_reason && (
               <p className="mt-3 font-sans text-xs italic text-oxblood">
                 Rejection note: {member.rejection_reason}
@@ -239,7 +313,7 @@ function MemberCard({
           <input
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Optional reason (shown to the member)…"
+            placeholder="Reason, shown to the member: e.g. the ID card photo is unreadable, please upload a clearer one"
             className="flex-1 rounded-xl border border-gold/40 bg-ivory/60 px-4 py-2.5 font-sans text-sm text-ink placeholder:text-ink/70 focus:border-gold focus:outline-none"
           />
           <button
@@ -288,6 +362,11 @@ function MemberCard({
         </div>
       )}
 
+      {tab !== "verified" && proofs.length > 0 && (
+        <p className="mt-4 font-sans text-[0.6875rem] text-ink/60">
+          Approving deletes their proof files. Rejecting keeps them so they can add a better one.
+        </p>
+      )}
       {error && (
         <p className="mt-3 font-sans text-sm text-oxblood">{error}</p>
       )}

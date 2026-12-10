@@ -50,6 +50,24 @@ async function setStatus(
 
 export async function approveMember(id: string) {
   await setStatus(id, "verified", null);
+  await deleteProofs(id);
+}
+
+// Proof documents (ID cards, fee receipts) are only needed until a member is
+// approved, so they are deleted then. Best effort: the approval stands even if
+// storage is briefly unavailable, and the files stay private either way.
+async function deleteProofs(memberId: string) {
+  const supabase = await createClient();
+  const { data: docs } = await supabase
+    .from("verification_documents")
+    .select("id, path")
+    .eq("member_id", memberId);
+  if (!docs?.length) return;
+  const { error } = await supabase.storage
+    .from("verification-proofs")
+    .remove(docs.map((d) => d.path as string));
+  if (error) return;
+  await supabase.from("verification_documents").delete().eq("member_id", memberId);
 }
 
 export async function rejectMember(id: string, reason: string) {
