@@ -80,6 +80,116 @@ export async function setMemberSuspended(_: ActionState, d: FormData) {
   });
 }
 
+/** Ban sets suspended_at too, so every rule that keys on suspension applies at once. */
+async function applyBan(supabase: SupabaseClient, id: string, ban: boolean, reason: string | null) {
+  const { data: target, error: readErr } = await supabase.from("profiles").select("role").eq("id", id).single();
+  check(readErr);
+  if (ban && target?.role === "admin") throw fail("Remove this member's admin role before banning them.");
+  const now = new Date().toISOString();
+  check(
+    (
+      await supabase
+        .from("profiles")
+        .update(
+          ban
+            ? { banned_at: now, banned_reason: reason, suspended_at: now, suspended_reason: reason }
+            : { banned_at: null, banned_reason: null, suspended_at: null, suspended_reason: null }
+        )
+        .eq("id", id)
+    ).error
+  );
+  await logAdminAction(supabase, ban ? "member.ban" : "member.unban", id);
+}
+
+export async function setMemberBanned(_: ActionState, d: FormData) {
+  return admin(async ({ supabase, userId }) => {
+    const id = must(str(d, "id"), "Member");
+    const ban = str(d, "ban") === "1";
+    if (id === userId) throw fail("You cannot ban yourself.");
+    await applyBan(supabase, id, ban, opt(d, "reason"));
+    return ban
+      ? "Member banned. They are signed out of the app, their content stays, and you can lift this at any time."
+      : "Ban lifted. The account is active again.";
+  });
+}
+
+/** The member a report is about, whatever it points at. */
+async function reportSubject(
+  supabase: SupabaseClient,
+  r: { target_type: string; target_id: string; subject_id: string | null }
+): Promise<string | null> {
+  switch (r.target_type) {
+    case "message":
+      return r.subject_id;
+    case "profile":
+    case "mentor":
+      return r.target_id;
+    case "post":
+      return (await supabase.from("posts").select("author_id").eq("id", r.target_id).maybeSingle()).data?.author_id ?? null;
+    case "comment":
+      return (await supabase.from("post_comments").select("author_id").eq("id", r.target_id).maybeSingle()).data?.author_id ?? null;
+    case "posting":
+      return (await supabase.from("job_postings").select("posted_by").eq("id", r.target_id).maybeSingle()).data?.posted_by ?? null;
+    default:
+      return null;
+  }
+}
+
+/** Close a report with one outcome: dismiss, no action, warn, suspend or ban. */
+export async function resolveReport(_: ActionState, d: FormData) {
+  return admin(async ({ supabase, userId }) => {
+    const id = must(str(d, "id"), "Report");
+    const action = str(d, "action");
+    const note = opt(d, "note");
+    if (!["dismissed", "no_action", "warned", "suspended", "banned"].includes(action)) throw fail("Choose an outcome.");
+
+    const { data: report, error } = await supabase
+      .from("reports")
+      .select("id, status, target_type, target_id, subject_id")
+      .eq("id", id)
+      .single();
+    check(error);
+    if (report?.status !== "open") throw fail("This report is already closed.");
+
+    let done = "Report closed.";
+    if (action === "warned" || action === "suspended" || action === "banned") {
+      const subject = await reportSubject(supabase, report);
+      if (!subject) throw fail("The reported member could not be found. Their content may have been deleted.");
+      if (subject === userId) throw fail("You cannot act on your own account.");
+      if (action === "warned") {
+        check((await supabase.rpc("admin_warn_member", { p_user: subject, p_message: note ?? "" })).error);
+        await logAdminAction(supabase, "member.warn", subject);
+        done = "Warning sent and report closed.";
+      } else if (action === "suspended") {
+        const now = new Date().toISOString();
+        check((await supabase.from("profiles").update({ suspended_at: now, suspended_reason: note }).eq("id", subject)).error);
+        await logAdminAction(supabase, "member.suspend", subject);
+        done = "Account suspended and report closed.";
+      } else {
+        await applyBan(supabase, subject, true, note);
+        done = "Member banned and report closed.";
+      }
+    }
+
+    check(
+      (
+        await supabase
+          .from("reports")
+          .update({
+            status: action === "dismissed" ? "dismissed" : "resolved",
+            resolution: action,
+            resolution_note: note,
+            resolved_by: userId,
+            resolved_at: new Date().toISOString(),
+          })
+          .eq("id", id)
+      ).error
+    );
+    await logAdminAction(supabase, `report.${action}`, id);
+    return done;
+  }, ["/admin/reports", "/admin/members"]);
+}
+
 export async function updateMemberDetails(_: ActionState, d: FormData) {
   return admin(async ({ supabase }) => {
     const id = must(str(d, "id"), "Member");

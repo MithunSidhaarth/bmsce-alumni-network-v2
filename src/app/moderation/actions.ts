@@ -38,6 +38,26 @@ export async function reportContent(
   revalidatePath("/admin/reports");
 }
 
+/**
+ * Report one direct message. The database checks that the caller is in the
+ * conversation, and saves the message with the few messages around it so the
+ * admins can judge it without opening a private thread.
+ */
+export async function reportMessage(messageId: number, reason: string) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) throw fail("Please sign in to report.");
+  if (!Number.isSafeInteger(messageId) || messageId <= 0) throw fail("That message cannot be reported yet.");
+
+  await rateLimit(supabase, `report:${user.id}`, 20, 3600);
+
+  const { error } = await supabase.rpc("report_dm_message", { p_message: messageId, p_reason: reason });
+  if (error) throw fail(error.message);
+  revalidatePath("/admin/reports");
+}
+
 async function requireAdmin() {
   const supabase = await createClient();
   const {

@@ -102,7 +102,7 @@ export default async function RootLayout({
   const [{ user, me }, blogEnabled] = await Promise.all([getMe(), getBlogEnabled()]);
   // The signed-in shell (rail, top bar, tab bar) only appears once a member
   // has finished onboarding; until then they see the public layout.
-  const inApp = Boolean(user && me?.onboarded);
+  const inApp = Boolean(user && me?.onboarded && !me.banned_at);
   // Day or night, as the visitor last chose (see components/v2/ThemeToggle).
   const night = (await cookies()).get("theme")?.value === "night";
 

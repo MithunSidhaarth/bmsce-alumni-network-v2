@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Pill, table } from "@/components/v2/admin/ui";
-import { setMemberRole, setMemberSuspended, updateMemberDetails } from "../manage";
+import { setMemberBanned, setMemberRole, setMemberSuspended, updateMemberDetails } from "../manage";
 import { requireAdmin } from "@/lib/me";
 import { BRANCHES } from "@/lib/constants";
 import { shortDate } from "@/lib/format";
@@ -24,6 +24,7 @@ type Row = {
   job_title: string | null;
   suspended_at: string | null;
   suspended_reason: string | null;
+  banned_at: string | null;
   created_at: string;
   last_seen_at: string | null;
 };
@@ -48,14 +49,15 @@ export default async function MembersAdmin({
   let query = supabase
     .from("profiles")
     .select(
-      "id, full_name, user_type, role, verification_status, graduation_year, branch, current_city, company, job_title, suspended_at, suspended_reason, created_at, last_seen_at",
+      "id, full_name, user_type, role, verification_status, graduation_year, branch, current_city, company, job_title, suspended_at, suspended_reason, banned_at, created_at, last_seen_at",
       { count: "exact" }
     )
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (q) query = query.or(`full_name.ilike.%${q}%,company.ilike.%${q}%`);
   if (sp.type === "student" || sp.type === "alumni") query = query.eq("user_type", sp.type);
-  if (sp.status === "suspended") query = query.not("suspended_at", "is", null);
+  if (sp.status === "banned") query = query.not("banned_at", "is", null);
+  else if (sp.status === "suspended") query = query.not("suspended_at", "is", null);
   else if (sp.status === "admin") query = query.eq("role", "admin");
   else if (["verified", "unverified", "rejected"].includes(sp.status ?? "")) query = query.eq("verification_status", sp.status!);
   if (/^(19|20)\d\d$/.test(sp.batch ?? "")) query = query.eq("graduation_year", Number(sp.batch));
@@ -98,6 +100,7 @@ export default async function MembersAdmin({
             <option value="unverified">Pending</option>
             <option value="rejected">Rejected</option>
             <option value="suspended">Suspended</option>
+            <option value="banned">Banned</option>
             <option value="admin">Admins</option>
           </select>
         </label>
@@ -161,7 +164,7 @@ export default async function MembersAdmin({
                         <Pill tone="warn">Pending</Pill>
                       )}
                       {r.role === "admin" && <Pill>Admin</Pill>}
-                      {r.suspended_at && <Pill tone="bad">Suspended</Pill>}
+                      {r.banned_at ? <Pill tone="bad">Banned</Pill> : r.suspended_at && <Pill tone="bad">Suspended</Pill>}
                     </span>
                     {r.suspended_reason && <p className="mt-1 text-xs text-ink/70">{r.suspended_reason}</p>}
                   </td>
@@ -226,6 +229,7 @@ export default async function MembersAdmin({
                               </Submit>
                             </AdminForm>
                             <hr className="rule-dashed my-3" />
+                            {!r.banned_at && (
                             <AdminForm
                               action={setMemberSuspended}
                               hidden={{ id: r.id, suspend: r.suspended_at ? "0" : "1" }}
@@ -242,6 +246,30 @@ export default async function MembersAdmin({
                                 confirm={r.suspended_at ? undefined : "Suspend this account? Their content stays, but they cannot post or message."}
                               >
                                 {r.suspended_at ? "Restore account" : "Suspend"}
+                              </Submit>
+                            </AdminForm>
+                            )}
+                            <hr className="rule-dashed my-3" />
+                            <AdminForm
+                              action={setMemberBanned}
+                              hidden={{ id: r.id, ban: r.banned_at ? "0" : "1" }}
+                              className="flex flex-wrap items-end gap-2"
+                            >
+                              {!r.banned_at && (
+                                <label className="min-w-0 flex-1">
+                                  <span className="field-label">Ban reason (shown to them)</span>
+                                  <input name="reason" className="field" />
+                                </label>
+                              )}
+                              <Submit
+                                className={r.banned_at ? "btn btn-sm" : "btn btn-danger btn-sm"}
+                                confirm={
+                                  r.banned_at
+                                    ? undefined
+                                    : "Ban this member? They are blocked from the app and cannot post or message. Their content stays, and you can unban them at any time."
+                                }
+                              >
+                                {r.banned_at ? "Lift ban" : "Ban"}
                               </Submit>
                             </AdminForm>
                           </>

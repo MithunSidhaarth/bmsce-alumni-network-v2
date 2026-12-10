@@ -7,7 +7,7 @@ import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { blockMember } from "@/app/messages/actions";
 import { flushPush } from "@/app/push/actions";
-import { reportContent } from "@/app/moderation/actions";
+import { reportContent, reportMessage } from "@/app/moderation/actions";
 import { clockTime, dayKey, longDate } from "@/lib/format";
 import Avatar from "../Avatar";
 import Icon from "../Icon";
@@ -377,7 +377,7 @@ export default function Thread({
                     <time dateTime={m.created_at}>{longDate(m.created_at)}</time>
                   </p>
                 )}
-                <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
+                <div className={`group flex items-end gap-2 ${mine ? "justify-end" : "justify-start"}`}>
                   <div
                     className={`max-w-[82%] whitespace-pre-wrap break-words px-3.5 py-2 text-[0.9375rem] leading-relaxed sm:max-w-[70%] ${
                       mine ? "bg-forest text-ivory" : "border border-ink/10 bg-paper"
@@ -390,6 +390,28 @@ export default function Thread({
                   >
                     {m.body}
                   </div>
+                  {!mine && !m.state && (
+                    <button
+                      type="button"
+                      aria-label={`Report this message from ${other.full_name ?? "this member"}`}
+                      title="Report this message to the admins"
+                      className="mb-1 shrink-0 rounded p-1 text-ink/50 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                      onClick={async () => {
+                        const reason = window.prompt(
+                          "Report this message to the admins. Tell them what is wrong. They will see this message and the few around it, nothing else in your chat."
+                        );
+                        if (reason === null) return;
+                        try {
+                          await reportMessage(m.id, reason);
+                          setNotice("Message reported. The admin team will review it. Thank you.");
+                        } catch (e) {
+                          setNotice(said(e) ?? "Could not send the report.");
+                        }
+                      }}
+                    >
+                      <Icon name="flag" className="h-4 w-4" />
+                    </button>
+                  )}
                 </div>
                 {endsGroup && (
                   <p className={`mt-1 flex items-center gap-2 text-xs text-ink/70 ${mine ? "justify-end" : "justify-start"}`}>
