@@ -2,6 +2,7 @@
 
 import { actionMember } from "@/lib/me";
 import { rateLimit } from "@/lib/rateLimit";
+import { getBlogEnabled } from "@/lib/settings";
 
 export type QuickHit = { href: string; title: string; sub: string; group: "People" | "Posts" | "Chapters" | "Articles" };
 
@@ -18,6 +19,7 @@ export async function quickSearch(q: string): Promise<QuickHit[]> {
   const like = term.replace(/[%_,()\\]/g, " ").trim();
   if (!like) return [];
 
+  const blogEnabled = await getBlogEnabled();
   const [people, posts, chapters, articles] = await Promise.all([
     supabase
       .from("profiles")
@@ -34,13 +36,15 @@ export async function quickSearch(q: string): Promise<QuickHit[]> {
       .order("created_at", { ascending: false })
       .limit(4),
     supabase.from("chapters").select("slug, name, region").eq("status", "active").ilike("name", `%${like}%`).order("name").limit(4),
-    supabase
-      .from("articles")
-      .select("slug, title, category")
-      .eq("status", "published")
-      .textSearch("fts", term, { type: "websearch", config: "english" })
-      .order("published_at", { ascending: false })
-      .limit(4),
+    blogEnabled
+      ? supabase
+          .from("articles")
+          .select("slug, title, category")
+          .eq("status", "published")
+          .textSearch("fts", term, { type: "websearch", config: "english" })
+          .order("published_at", { ascending: false })
+          .limit(4)
+      : Promise.resolve({ data: [] as { slug: string; title: string; category: string }[] }),
   ]);
 
   return [

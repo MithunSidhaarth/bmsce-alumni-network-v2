@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Me } from "@/lib/me";
 import { listPosts, myReactions, type PostQuery } from "@/lib/posts";
 import { pic } from "@/lib/pic";
+import { getBlogEnabled } from "@/lib/settings";
 import type { NoticeCard, PostKind } from "@/lib/types";
 import { seeded, stampDate, timeAgo } from "@/lib/format";
 import Avatar from "./Avatar";
@@ -68,6 +69,7 @@ export default async function HomeFeed({
   const skipFeed = filter === "chapters" && myChapters.length === 0;
 
   const now = new Date().toISOString();
+  const blogEnabled = await getBlogEnabled();
   const [posts, pinned, events, articles, board, activity, people, mine] = await Promise.all([
     verified && !skipFeed ? listPosts(supabase, query) : Promise.resolve([]),
     verified
@@ -84,13 +86,15 @@ export default async function HomeFeed({
       .gte("event_date", now)
       .order("event_date")
       .limit(3),
-    supabase
-      .from("articles")
-      .select("slug, title, category, reading_minutes, cover_url")
-      .eq("status", "published")
-      .order("is_featured", { ascending: false })
-      .order("published_at", { ascending: false })
-      .limit(3),
+    blogEnabled
+      ? supabase
+          .from("articles")
+          .select("slug, title, category, reading_minutes, cover_url")
+          .eq("status", "published")
+          .order("is_featured", { ascending: false })
+          .order("published_at", { ascending: false })
+          .limit(3)
+      : Promise.resolve({ data: [] }),
     supabase.rpc("noticeboard_feed", { p_limit: 3 }),
     supabase
       .from("notifications")

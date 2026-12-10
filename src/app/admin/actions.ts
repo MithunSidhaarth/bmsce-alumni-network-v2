@@ -92,6 +92,20 @@ export async function setCareersEnabled(enabled: boolean) {
   revalidatePath("/", "layout");
 }
 
+/** Show or hide Blog & Insights site-wide. Admin only. */
+export async function setBlogEnabled(enabled: boolean) {
+  const supabase = await requireAdmin();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({ blog_enabled: enabled, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) throw fail(error.message);
+  await logAdminAction(supabase, "blog.toggle", enabled ? "enabled" : "disabled");
+
+  // Touches the nav, footer, homepage, search, sitemap and the /blog routes.
+  revalidatePath("/", "layout");
+}
+
 // --- Social posts ---------------------------------------------------------
 
 export async function addSocialPost(input: {

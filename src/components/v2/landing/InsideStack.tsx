@@ -5,6 +5,7 @@ import Link from "next/link";
 import { gsap } from "@/lib/gsap";
 import { motionOK } from "@/lib/motion";
 import Icon from "../Icon";
+import { useSiteFlags } from "@/components/SiteFlags";
 
 type Postcard = { name: string; image: string };
 
@@ -100,7 +101,8 @@ export default function InsideStack({ chapters, countries, postcards }: { chapte
     return () => ctx.revert();
   }, []);
 
-  const sheets = [
+  const { blogEnabled } = useSiteFlags();
+  const allSheets = [
     {
       kicker: "01 · Home",
       title: "A feed that sounds like the canteen",
@@ -138,6 +140,7 @@ export default function InsideStack({ chapters, countries, postcards }: { chapte
       specimen: <BlogSpecimen />,
     },
   ];
+  const sheets = blogEnabled ? allSheets : allSheets.filter((s) => s.href !== "/blog");
 
   return (
     <section aria-labelledby="inside-title" className="mx-auto max-w-7xl px-5 pb-24 pt-8 md:px-10 md:pb-32">
@@ -154,7 +157,7 @@ export default function InsideStack({ chapters, countries, postcards }: { chapte
             <article className={`grid origin-top gap-8 px-6 py-9 will-change-transform md:grid-cols-[1.1fr_1fr] md:items-center md:px-12 md:py-14 ${s.tone}`}>
               <div>
                 <p className="label-mono">{s.kicker}</p>
-                <h3 className={`mt-4 max-w-[16ch] text-[clamp(2rem,4.6vw,3.6rem)] leading-[0.98] ${i === 3 ? "font-serif font-normal tracking-tight" : "font-display"}`}>
+                <h3 className={`mt-4 max-w-[16ch] text-[clamp(2rem,4.6vw,3.6rem)] leading-[0.98] ${s.href === "/blog" ? "font-serif font-normal tracking-tight" : "font-display"}`}>
                   {s.title}
                 </h3>
                 <p className="mt-4 max-w-md text-lg opacity-80">{s.body}</p>

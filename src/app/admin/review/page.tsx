@@ -3,7 +3,8 @@ import Link from "next/link";
 import AdminList from "../AdminList";
 import CareersToggle from "../CareersToggle";
 import { createClient } from "@/lib/supabase/server";
-import { getCareersEnabled } from "@/lib/settings";
+import BlogToggle from "../BlogToggle";
+import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
 import type { Profile, VerificationStatus } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -71,7 +72,7 @@ export default async function AdminPage({
   const { data: members } = await listQuery.returns<Profile[]>();
   const memberList = members ?? [];
 
-  const careersEnabled = await getCareersEnabled();
+  const [careersEnabled, blogEnabled] = await Promise.all([getCareersEnabled(), getBlogEnabled()]);
 
   // Contact info lives in member_contacts now; admins may read all of it.
   const contacts: Record<
@@ -169,8 +170,9 @@ export default async function AdminPage({
         <h2 className="font-display text-2xl text-ink md:text-3xl">
           Site settings
         </h2>
-        <div className="mt-6">
+        <div className="mt-6 flex flex-col gap-5">
           <CareersToggle enabled={careersEnabled} />
+          <BlogToggle enabled={blogEnabled} />
         </div>
       </div>
     </>

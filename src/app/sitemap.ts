@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { getCareersEnabled } from "@/lib/settings";
+import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
 
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
@@ -11,7 +11,6 @@ const ROUTES = [
   "/events",
   "/chapters",
   "/noticeboard",
-  "/blog",
   "/gallery",
   "/faqs",
   "/login",
@@ -22,6 +21,9 @@ const ROUTES = [
 
 // Only advertised while Careers is enabled: otherwise these redirect to the
 // "not available" gate, so they stay out of the sitemap entirely.
+// Same for Blog & Insights while an admin has it hidden.
+const BLOG_ROUTE = "/blog";
+
 const CAREERS_ROUTES = ["/careers/jobs", "/careers/internships", "/careers/mentorship"];
 
 type Row = { slug: string; updated_at?: string };
@@ -45,12 +47,13 @@ async function publicRows(table: string, query: string): Promise<Row[]> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
-  const [careersEnabled, articles, chapters] = await Promise.all([
+  const [careersEnabled, blogEnabled, articles, chapters] = await Promise.all([
     getCareersEnabled(),
+    getBlogEnabled(),
     publicRows("articles", "select=slug,updated_at&status=eq.published&order=published_at.desc&limit=500"),
     publicRows("chapters", "select=slug&status=eq.active&limit=500"),
   ]);
-  const routes = careersEnabled ? [...ROUTES, ...CAREERS_ROUTES] : ROUTES;
+  const routes = [...ROUTES, ...(blogEnabled ? [BLOG_ROUTE] : []), ...(careersEnabled ? CAREERS_ROUTES : [])];
   return [
     ...routes.map((path) => ({
       url: `${siteUrl}${path}`,
@@ -58,7 +61,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: path === "" ? 1 : 0.7,
     })),
-    ...articles.map((a) => ({
+    ...(blogEnabled ? articles : []).map((a) => ({
       url: `${siteUrl}/blog/${a.slug}`,
       lastModified: a.updated_at ? new Date(a.updated_at) : now,
       changeFrequency: "monthly" as const,
