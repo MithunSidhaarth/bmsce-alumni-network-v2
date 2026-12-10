@@ -1,0 +1,122 @@
+// "You have a new message" emails. Server only.
+//
+// A trigger leaves one waiting row per member and conversation; this collects
+// them with the server secret and sends each through Resend. The database
+// decides what is due (unread, not throttled, member not mid-conversation),
+// so calling this often is safe and cheap.
+import { serverClient, serverSecret } from "@/lib/server/cron";
+import { mailerConfigured, siteUrl } from "@/lib/newsletter";
+
+type Claimed = {
+  email: string;
+  recipient_name: string | null;
+  sender_name: string;
+  sender_photo: string | null;
+  preview: string | null;
+  unread: number;
+  thread_id: string;
+  unsubscribe_token: string;
+};
+
+const esc = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const firstName = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
+
+export function renderMessageEmail(m: Claimed) {
+  const base = siteUrl();
+  const open = `${base}/messages/${m.thread_id}`;
+  const unsubscribe = `${base}/unsubscribe/messages?token=${m.unsubscribe_token}`;
+  const more = m.unread > 1 ? `${m.unread} new messages` : "a new message";
+  const subject = `${m.sender_name} sent you a message`;
+  const initial = esc((m.sender_name.trim()[0] ?? "A").toUpperCase());
+  const avatar = m.sender_photo && /^https:\/\//.test(m.sender_photo)
+    ? `<img src="${esc(m.sender_photo)}" alt="" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:999px;border:0;object-fit:cover;">`
+    : `<div style="width:48px;height:48px;border-radius:999px;background:#016ed2;color:#ffffff;font:bold 20px/48px Helvetica,Arial,sans-serif;text-align:center;">${initial}</div>`;
+  const preview = (m.preview ?? "").trim();
+
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(subject)}</title></head>
+<body style="margin:0;background:#f3f5f8;">
+<div style="display:none;max-height:0;overflow:hidden;">${esc(preview.slice(0, 120))}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f5f8;"><tr><td align="center" style="padding:28px 12px;">
+  <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #dadde2;">
+    <tr><td style="padding:22px 32px;background:#016ed2;">
+      <a href="${base}"><img src="${base}/brand/logo-white.png" alt="BMSCE Alumni Network" width="170" height="60" style="display:block;border:0;width:170px;height:60px;"></a>
+    </td></tr>
+    <tr><td style="padding:30px 32px 8px;font:400 16px/1.6 Helvetica,Arial,sans-serif;color:#212529;">
+      Hi ${esc(firstName(m.recipient_name))}, you have ${more} on the BMSCE Alumni Network.
+    </td></tr>
+    <tr><td style="padding:16px 32px 4px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #dadde2;border-radius:14px;">
+        <tr><td style="padding:18px 20px;">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+            <td valign="top" style="padding-right:14px;">${avatar}</td>
+            <td valign="top">
+              <div style="font:bold 16px/1.3 Helvetica,Arial,sans-serif;color:#212529;">${esc(m.sender_name)}</div>
+              ${preview ? `<div style="margin-top:6px;font:400 15px/1.55 Helvetica,Arial,sans-serif;color:#50555b;white-space:pre-line;">${esc(preview)}</div>` : ""}
+            </td>
+          </tr></table>
+        </td></tr>
+      </table>
+    </td></tr>
+    <tr><td style="padding:22px 32px 30px;">
+      <a href="${open}" style="display:inline-block;padding:13px 24px;background:#016ed2;color:#ffffff;font:bold 15px/1 Helvetica,Arial,sans-serif;text-decoration:none;border-radius:999px;">Reply</a>
+    </td></tr>
+    <tr><td style="padding:20px 32px 26px;border-top:1px solid #dadde2;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:#50555b;">
+      Messages are private between the two of you. We email at most once every few hours per conversation, and not once you have read it.<br>
+      <a href="${unsubscribe}" style="color:#016ed2;">Stop emailing me about new messages</a>
+    </td></tr>
+  </table>
+</td></tr></table></body></html>`;
+
+  const text = [
+    `Hi ${firstName(m.recipient_name)}, you have ${more} on the BMSCE Alumni Network.`,
+    "",
+    `${m.sender_name}:`,
+    preview,
+    "",
+    `Reply: ${open}`,
+    "",
+    `Stop these emails: ${unsubscribe}`,
+  ].join("\n");
+
+  return { subject, html, text, unsubscribe };
+}
+
+/** Send every message email that is due. Never throws. */
+export async function dispatchMessageEmails(): Promise<{ configured: boolean; sent: number; failed: number }> {
+  const secret = serverSecret();
+  const result = { configured: Boolean(secret && mailerConfigured()), sent: 0, failed: 0 };
+  if (!result.configured) return result;
+  try {
+    const { data, error } = await serverClient().rpc("message_email_claim", { p_secret: secret, p_limit: 50 });
+    if (error || !data) return result;
+    await Promise.all(
+      (data as Claimed[]).map(async (m) => {
+        const { subject, html, text, unsubscribe } = renderMessageEmail(m);
+        try {
+          const res = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              from: process.env.NEWSLETTER_FROM,
+              to: [m.email],
+              subject,
+              html,
+              text,
+              headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+            }),
+            signal: AbortSignal.timeout(15000),
+          });
+          if (res.ok) result.sent += 1;
+          else result.failed += 1;
+        } catch {
+          result.failed += 1;
+        }
+      })
+    );
+  } catch {
+    // Best effort: the message itself is already delivered in the app.
+  }
+  return result;
+}

@@ -4,6 +4,7 @@ import { after } from "next/server";
 import { actionMember } from "@/lib/me";
 import { rateLimit } from "@/lib/rateLimit";
 import { dispatchPush, pushConfigured, sendPush } from "@/lib/push";
+import { dispatchMessageEmails } from "@/lib/messageEmail";
 
 /**
  * Ask the server to deliver any push notifications that are waiting. Called
@@ -12,7 +13,7 @@ import { dispatchPush, pushConfigured, sendPush } from "@/lib/push";
  */
 export async function flushPush(): Promise<void> {
   await actionMember();
-  after(() => dispatchPush());
+  after(() => Promise.all([dispatchPush(), dispatchMessageEmails()]));
 }
 
 /** Send a test notification to the signed-in member's own devices. */

@@ -8,6 +8,7 @@ import { timeAgo } from "@/lib/format";
 import Avatar from "../Avatar";
 import { OnlineDot } from "../Presence";
 import Icon from "../Icon";
+import MessageEmailSwitch from "./MessageEmailSwitch";
 
 export type InboxRow = {
   thread_id: string;
@@ -132,6 +133,7 @@ export default function Inbox({ rows, meId, verified }: { rows: InboxRow[]; meId
           </li>
         )}
       </ul>
+      {verified && <MessageEmailSwitch />}
     </aside>
   );
 }

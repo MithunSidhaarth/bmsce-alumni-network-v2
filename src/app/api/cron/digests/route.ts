@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { sendDigest } from "@/lib/newsletter";
 import { dispatchPush } from "@/lib/push";
+import { dispatchMessageEmails } from "@/lib/messageEmail";
 import { isCronRequest, serverClient, serverSecret } from "@/lib/server/cron";
 
 // Sends email digests whose scheduled time has passed. Runs daily from
@@ -25,7 +26,8 @@ export async function GET(request: Request) {
       outcomes.push(outcome);
     }
     const push = await dispatchPush();
-    return NextResponse.json({ processed: outcomes.length, outcomes, push });
+    const messageEmails = await dispatchMessageEmails();
+    return NextResponse.json({ processed: outcomes.length, outcomes, push, messageEmails });
   } catch (e) {
     return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error", outcomes }, { status: 500 });
   }

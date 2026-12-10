@@ -336,6 +336,14 @@ try {
     preview.firstUrl("see https://example.com/a?b=1, thanks") === "https://example.com/a?b=1" &&
       preview.parsePreview('<head><meta property="og:title" content="A &amp; B"><meta name="description" content="d"></head>', "https://e.com/")?.title === "A & B"
   );
+
+  console.log("\nMessage emails");
+  check("a visitor cannot collect message emails", Boolean((await anon.rpc("message_email_claim", { p_secret: null, p_limit: 1 })).error));
+  check("a member cannot collect message emails", Boolean((await alum.client.rpc("message_email_claim", { p_secret: "x".repeat(40), p_limit: 1 })).error));
+  const emailsWereOn = (await alum.client.rpc("message_email_mine")).data !== false;
+  check("a member can switch message emails off", (await alum.client.rpc("message_email_set", { p_on: false })).data === false && (await alum.client.rpc("message_email_mine")).data === false);
+  check("a wrong token switches nobody off", (await anon.rpc("message_email_unsubscribe", { p_token: "00000000-0000-0000-0000-000000000000" })).data === false);
+  await alum.client.rpc("message_email_set", { p_on: emailsWereOn });
   }
 } finally {
   // Clean up everything this run created.
