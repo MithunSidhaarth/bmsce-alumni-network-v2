@@ -8,7 +8,9 @@ import DirectoryControls, {
   Pagination,
   type Facets,
 } from "@/components/DirectoryControls";
-import { createClient } from "@/lib/supabase/server";
+import { getMe } from "@/lib/me";
+import { rateLimit } from "@/lib/rateLimit";
+import type { Privacy } from "@/lib/types";
 import LinkedInBadge from "@/components/LinkedInBadge";
 import MemberPhoto from "@/components/MemberPhoto";
 
@@ -42,7 +44,11 @@ type Row = {
   current_city: string | null;
   photo_url: string | null;
   linkedin_verified: boolean;
+  privacy: Partial<Privacy> | null;
 };
+
+// Deep pages are only reachable by scripts; a person never pages this far.
+const MAX_PAGE = 200;
 
 export default async function DirectoryPage({
   searchParams,
@@ -61,14 +67,11 @@ export default async function DirectoryPage({
   const industry = sp.industry ?? "";
   const role = sp.role ?? "";
   const sort = ["batch", "industry", "role"].includes(sp.sort ?? "") ? sp.sort! : "name";
-  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const page = Math.min(MAX_PAGE, Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1));
   const from = (page - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const { supabase, user, me } = await getMe();
 
   if (!user) {
     return (
@@ -91,23 +94,61 @@ export default async function DirectoryPage({
     );
   }
 
+  // Only verified members browse the directory (Row Level Security returns
+  // nothing to anyone else anyway); say so instead of showing an empty list.
+  const isAdmin = me?.role === "admin" && !me.suspended_at;
+  if (!me || me.banned_at || (!isAdmin && (me.suspended_at || me.verification_status !== "verified"))) {
+    return (
+      <Shell>
+        <div className="mt-4 rounded-2xl border border-dashed border-gold/40 bg-ivory-dim/40 px-6 py-20 text-center">
+          <p className="font-display text-2xl italic text-ink">Your account is waiting for review.</p>
+          <p className="mx-auto mt-3 max-w-sm font-sans text-sm leading-relaxed text-ink/70">
+            The directory opens once an admin has verified you as a BMSCE member.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
+  // Generous per-member cap on directory pages: browsing never gets near
+  // it, a scraper paging through everyone does.
+  try {
+    await rateLimit(supabase, `directory:${user.id}`, 300, 3600);
+  } catch {
+    return (
+      <Shell>
+        <div className="mt-4 rounded-2xl border border-dashed border-gold/40 bg-ivory-dim/40 px-6 py-20 text-center">
+          <p className="font-display text-2xl italic text-ink">That is a lot of searching.</p>
+          <p className="mx-auto mt-3 max-w-sm font-sans text-sm leading-relaxed text-ink/70">
+            Please take a short break and try again in a little while.
+          </p>
+        </div>
+      </Shell>
+    );
+  }
+
   // Filtered, paginated page of results — all in Postgres.
   let query = supabase
     .from("profiles")
     .select(
-      "id, full_name, user_type, graduation_year, branch, company, job_title, industry, current_city, photo_url, linkedin_verified",
+      "id, full_name, user_type, graduation_year, branch, company, job_title, industry, current_city, photo_url, linkedin_verified, privacy",
       { count: "exact" }
     )
     .eq("verification_status", "verified")
+    .is("suspended_at", null)
     .eq("user_type", tab);
 
   if (year) query = query.eq("graduation_year", Number(year));
   if (branch) query = query.eq("branch", branch);
-  if (city) query = query.eq("current_city", city);
-  if (company) query = query.eq("company", company);
-  if (industry) query = query.eq("industry", industry);
-  if (role) query = query.eq("job_title", role);
-  if (q) query = query.or(`full_name.ilike.%${q}%,company.ilike.%${q}%`);
+  // Members who hid a field are never found by it (the default privacy
+  // object always carries show_work / show_location; a missing
+  // show_industry means "shown").
+  if (city) query = query.eq("current_city", city).filter("privacy->>show_location", "neq", "false");
+  if (company) query = query.eq("company", company).filter("privacy->>show_work", "neq", "false");
+  if (industry) query = query.eq("industry", industry).or("privacy->>show_industry.is.null,privacy->>show_industry.neq.false");
+  if (role) query = query.eq("job_title", role).filter("privacy->>show_work", "neq", "false");
+  // Free text matches names only, so it cannot find a hidden company.
+  if (q) query = query.ilike("full_name", `%${q}%`);
 
   const [
     { data, count },
@@ -235,7 +276,11 @@ function initials(name: string) {
 function DirectoryCard({ row, index }: { row: Row; index: number }) {
   const name = row.full_name ?? "BMSCE member";
   const isStudent = row.user_type === "student";
-  const roleLine = [row.job_title, row.company].filter(Boolean).join(", ");
+  // The member's own visibility choices (missing means shown).
+  const pv = row.privacy ?? {};
+  const roleLine = pv.show_work === false ? "" : [row.job_title, row.company].filter(Boolean).join(", ");
+  const industry = pv.show_industry === false ? null : row.industry;
+  const city = pv.show_location === false ? null : row.current_city;
   const yearLabel = row.graduation_year
     ? isStudent
       ? `Class of ${row.graduation_year}`
@@ -270,15 +315,15 @@ function DirectoryCard({ row, index }: { row: Row; index: number }) {
         {roleLine && (
           <p className="mt-2 font-sans text-sm text-ink/70">{roleLine}</p>
         )}
-        {row.industry && (
-          <p className="mt-1 font-sans text-xs text-ink/70">{row.industry}</p>
+        {industry && (
+          <p className="mt-1 font-sans text-xs text-ink/70">{industry}</p>
         )}
         {batchLine && (
           <p className="mt-3 font-sans text-sm text-ink/70">{batchLine}</p>
         )}
-        {row.current_city && (
+        {city && (
           <p className="mt-auto pt-5 font-sans text-xs font-medium uppercase tracking-[0.16em] text-accent">
-            {row.current_city}
+            {city}
           </p>
         )}
       </Link>

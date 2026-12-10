@@ -6,7 +6,8 @@ import type { User } from "@supabase/supabase-js";
 import ProfileWizard, { type Prefill } from "./ProfileWizard";
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRIES } from "@/lib/constants";
-import type { Profile } from "@/lib/types";
+import { isAllowedPhotoUrl } from "@/lib/url";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -32,7 +33,7 @@ export default async function OnboardingPage({
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .single<Profile>();
 
@@ -90,7 +91,8 @@ function prefillFrom(user: User): Prefill {
   return {
     provider: str(user.app_metadata?.provider) ?? "email",
     name: str(m.full_name) ?? str(m.name) ?? ([str(m.given_name), str(m.family_name)].filter(Boolean).join(" ") || null),
-    photo: photo && /^https:\/\//.test(photo) ? photo : null,
+    // Only hosts the database accepts for photo_url (see isAllowedPhotoUrl).
+    photo: photo && isAllowedPhotoUrl(photo) ? photo : null,
     country,
   };
 }

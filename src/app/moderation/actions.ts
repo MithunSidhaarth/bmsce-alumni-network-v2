@@ -34,7 +34,11 @@ export async function reportContent(
     reason: reason.trim() || null,
     status: "open",
   });
-  if (error) throw fail(error.message);
+  if (error) {
+    // RLS: only verified members can file reports.
+    if (error.code === "42501") throw fail("Your account needs to be verified first.");
+    throw fail(error.message);
+  }
   revalidatePath("/admin/reports");
 }
 

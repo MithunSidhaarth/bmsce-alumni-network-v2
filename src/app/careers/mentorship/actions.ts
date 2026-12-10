@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rateLimit";
-import type { Profile } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { fail } from "@/lib/fail";
 
 async function currentProfile() {
@@ -15,7 +15,7 @@ async function currentProfile() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .single<Profile>();
 

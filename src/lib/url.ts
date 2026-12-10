@@ -41,3 +41,15 @@ export function safeUrl(raw: string | null | undefined): string | null {
 
   return parsed.toString();
 }
+
+/**
+ * Mirrors public.allowed_photo_url() (migration 0048): profile photos may only
+ * come from this project's avatars bucket or the Google / LinkedIn sign-in
+ * picture hosts. Anything else would let a member track who views them.
+ */
+export function isAllowedPhotoUrl(raw: string | null | undefined): boolean {
+  if (!raw) return false;
+  const base = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (base && raw.startsWith(`${base.replace(/\/$/, "")}/storage/v1/object/public/avatars/`)) return true;
+  return /^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(raw) || /^https:\/\/media\.licdn\.com\//.test(raw);
+}

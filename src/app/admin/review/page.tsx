@@ -5,7 +5,7 @@ import CareersToggle from "../CareersToggle";
 import { createClient } from "@/lib/supabase/server";
 import BlogToggle from "../BlogToggle";
 import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
-import type { Profile, VerificationStatus } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile, type VerificationStatus } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Admin: BMSCE Alumni Network",
@@ -64,7 +64,7 @@ export default async function AdminPage({
 
   let listQuery = supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("verification_status", active.status)
     .order("created_at", { ascending: false });
   // Pending and rejected include students; the verified list is alumni.
