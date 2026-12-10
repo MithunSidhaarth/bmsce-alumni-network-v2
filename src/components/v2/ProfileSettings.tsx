@@ -68,7 +68,7 @@ export default function ProfileSettings({
 
   const toggle = (key: "show_work" | "show_location" | "show_linkedin" | "show_online", label: string, hint: string) => (
     <label className="flex items-start gap-3">
-      <input type="checkbox" checked={p[key] !== false} onChange={(e) => setP({ ...p, [key]: e.target.checked })} className="mt-1 h-4 w-4" />
+      <input type="checkbox" checked={key === "show_linkedin" ? p[key] === true : p[key] !== false} onChange={(e) => setP({ ...p, [key]: e.target.checked })} className="mt-1 h-4 w-4" />
       <span className="text-sm">
         {label}
         <span className="block text-xs text-ink/70">{hint}</span>
@@ -139,7 +139,7 @@ export default function ProfileSettings({
         <div className="mt-3 flex flex-col gap-2.5">
           {!isStudent && toggle("show_work", "Company, role and industry", "Hidden from your profile page when off.")}
           {toggle("show_location", "City and country", "Hidden from your profile page when off.")}
-          {toggle("show_linkedin", "LinkedIn link", "Hidden from your profile page when off.")}
+          {toggle("show_linkedin", "LinkedIn link", "Off by default. When on, the LinkedIn URL you saved above appears as a link on your profile.")}
           {toggle("show_online", "A green dot while I am online", "Shown beside your name in Messages. You still see others when this is off.")}
         </div>
         <p className="mt-3 text-xs leading-relaxed text-ink/70">

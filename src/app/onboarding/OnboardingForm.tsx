@@ -1,5 +1,6 @@
 "use client";
 
+import { normalizeLinkedInUrl, LINKEDIN_URL_MAX } from "@/lib/linkedin";
 import { useMemo, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -153,6 +154,8 @@ export default function OnboardingForm({
     if (userType === "student" && !passingOut && !initial?.onboarded) {
       errs.passingOut = "Tell us when you pass out, so your membership can move to alumni on that day.";
     }
+    const li = normalizeLinkedInUrl(linkedin);
+    if (!li.ok) errs.linkedin = li.error;
     if (!branch) errs.branch = "This field is required.";
     else if (branch === "Other" && !branchOther.trim())
       errs.branch = "Please enter your branch / degree.";
@@ -208,6 +211,7 @@ export default function OnboardingForm({
         nextPhotoUrl = pub.publicUrl;
       }
 
+      const linkedinResult = normalizeLinkedInUrl(linkedin);
       const resolvedBranch =
         branch === "Other" ? branchOther.trim() : branch || null;
 
@@ -230,7 +234,7 @@ export default function OnboardingForm({
           job_title: isStudent ? null : jobTitle.trim() || null,
           industry: isStudent ? null : industry.trim() || null,
           bio: bio.trim() || null,
-          linkedin_url: linkedin.trim() || null,
+          linkedin_url: linkedinResult.ok ? linkedinResult.url : null,
           photo_url: nextPhotoUrl || null,
           // Only sent when it changed: the database rejects past dates and
           // any attempt by an alum to set one.
@@ -657,14 +661,23 @@ export default function OnboardingForm({
         />
       </Field>
 
-      <Field label="LinkedIn URL">
+      <Field label="LinkedIn URL" error={errors.linkedin}>
         <input
-          className={FIELD}
-          type="url"
+          className={fieldClass("linkedin")}
+          type="text"
+          inputMode="url"
+          autoComplete="url"
+          maxLength={LINKEDIN_URL_MAX}
           value={linkedin}
-          onChange={(e) => setLinkedin(e.target.value)}
+          onChange={(e) => {
+            setLinkedin(e.target.value);
+            clearError("linkedin");
+          }}
           placeholder="https://linkedin.com/in/you"
         />
+        <span className="mt-1.5 block font-sans text-xs text-ink/70">
+          Optional. It stays private unless you turn on “LinkedIn link” under privacy settings below.
+        </span>
       </Field>
 
       {/* Higher education — optional, repeatable (Master's, MBA, PhD, …). */}
