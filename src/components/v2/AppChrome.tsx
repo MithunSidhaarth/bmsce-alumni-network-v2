@@ -12,6 +12,7 @@ import CommandPalette from "./CommandPalette";
 import Icon, { type IconName } from "./Icon";
 import Presence from "./Presence";
 import ThemeToggle from "./ThemeToggle";
+import { useSiteFlags } from "@/components/SiteFlags";
 
 type Item = { label: string; short?: string; href: string; icon: IconName; match: string[] };
 
@@ -50,6 +51,8 @@ export default function AppChrome({ me }: { me: Me }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const isAdmin = me.role === "admin";
+  const { blogEnabled } = useSiteFlags();
+  const items = blogEnabled ? ITEMS : ITEMS.filter((i) => i.href !== "/blog");
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
@@ -138,7 +141,7 @@ export default function AppChrome({ me }: { me: Me }) {
         </Link>
 
         <ul className="mt-3 flex flex-1 flex-col gap-0.5 overflow-y-auto px-2.5 no-scrollbar">
-          {ITEMS.map((item) => {
+          {items.map((item) => {
             const active = isActive(pathname, item);
             return (
               <li key={item.href}>
@@ -290,7 +293,9 @@ export default function AppChrome({ me }: { me: Me }) {
                     ["Campus map", "/campus", "map"],
                     ["Blog & Insights", "/blog", "book"],
                   ] as [string, string, IconName][]
-                ).map(([label, href, icon]) => (
+                )
+                  .filter(([, href]) => blogEnabled || href !== "/blog")
+                  .map(([label, href, icon]) => (
                   <Link
                     key={href}
                     href={href}

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { quickSearch, type QuickHit } from "@/app/search/actions";
 import Icon from "./Icon";
+import { useSiteFlags } from "@/components/SiteFlags";
 
 type Row = { href: string; title: string; sub: string; group: string };
 
@@ -27,6 +28,7 @@ const PAGES: Row[] = [
  * and articles and jumps to any page. Arrow keys move, Enter opens, Esc closes.
  */
 export default function CommandPalette() {
+  const { blogEnabled } = useSiteFlags();
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement | null>(null);
   const [open, setOpen] = useState(false);
@@ -88,7 +90,8 @@ export default function CommandPalette() {
 
   const rows = useMemo<Row[]>(() => {
     const needle = q.trim().toLowerCase();
-    const pages = needle ? PAGES.filter((p) => p.title.toLowerCase().includes(needle) || p.sub.toLowerCase().includes(needle)) : PAGES.slice(0, 7);
+    const allPages = blogEnabled ? PAGES : PAGES.filter((p) => p.href !== "/blog");
+    const pages = needle ? allPages.filter((p) => p.title.toLowerCase().includes(needle) || p.sub.toLowerCase().includes(needle)) : allPages.slice(0, 7);
     return [...hits, ...pages];
   }, [q, hits]);
   useEffect(() => setActive(0), [rows.length]);

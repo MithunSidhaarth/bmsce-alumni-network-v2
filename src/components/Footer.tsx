@@ -4,6 +4,7 @@ import Link from "next/link";
 import ThemeToggle from "./v2/ThemeToggle";
 import { useAuth } from "./AuthProvider";
 import SubscribeForm from "./v2/SubscribeForm";
+import { useSiteFlags } from "./SiteFlags";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -40,6 +41,11 @@ const SOCIALS = [
 
 export default function Footer() {
   const { inApp } = useAuth();
+  const { blogEnabled } = useSiteFlags();
+  const columns = COLUMNS.map((col) => ({
+    ...col,
+    links: col.links.filter((l) => blogEnabled || l.href !== "/blog"),
+  }));
 
   // Inside the app the shell already carries navigation, so the footer
   // shrinks to the legal line.
@@ -67,17 +73,19 @@ export default function Footer() {
             <p className="mt-5 max-w-[14ch] font-display text-[clamp(2.4rem,6vw,4.25rem)] font-extrabold leading-[0.92] tracking-tight">
               Once BMSCE. <span className="serif-accent text-lime">Always</span> BMSCE.
             </p>
-            <div className="mt-9 max-w-md">
-              <p className="text-sm font-semibold">Stories from the Network, in your inbox</p>
-              <p className="mt-1 text-sm text-ivory/70">
-                A digest of new Blog &amp; Insights articles. Unsubscribe in one click.
-              </p>
-              <SubscribeForm source="footer" tone="dark" />
-            </div>
+            {blogEnabled && (
+              <div className="mt-9 max-w-md">
+                <p className="text-sm font-semibold">Stories from the Network, in your inbox</p>
+                <p className="mt-1 text-sm text-ivory/70">
+                  A digest of new Blog &amp; Insights articles. Unsubscribe in one click.
+                </p>
+                <SubscribeForm source="footer" tone="dark" />
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap gap-x-10 gap-y-10 lg:justify-end">
-            {COLUMNS.map((col) => (
+            {columns.map((col) => (
               <div key={col.title} className="min-w-[9rem]">
                 <h2 className="label-mono text-ivory/70">{col.title}</h2>
                 <ul className="mt-2 flex flex-col">

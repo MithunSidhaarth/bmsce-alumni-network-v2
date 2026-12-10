@@ -1,6 +1,6 @@
 import { NextResponse, NextRequest } from "next/server";
 import { updateSession } from "@/lib/supabase/middleware";
-import { getCareersEnabled } from "@/lib/settings";
+import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
 
 // Note: as of Next.js 16 this file convention is deprecated in favor of
 // proxy.ts (`npx @next/codemod@canary middleware-to-proxy .` migrates it),
@@ -68,6 +68,16 @@ export async function middleware(request: NextRequest) {
       const redirectResponse = NextResponse.redirect(
         new URL("/careers", request.url)
       );
+      redirectResponse.headers.set("Content-Security-Policy", csp);
+      return redirectResponse;
+    }
+  }
+
+  // Blog & Insights can be hidden by an admin until the first article is out.
+  // While hidden, /blog and every article (and its share image) go home.
+  if (pathname === "/blog" || pathname.startsWith("/blog/")) {
+    if (!(await getBlogEnabled())) {
+      const redirectResponse = NextResponse.redirect(new URL("/", request.url));
       redirectResponse.headers.set("Content-Security-Policy", csp);
       return redirectResponse;
     }

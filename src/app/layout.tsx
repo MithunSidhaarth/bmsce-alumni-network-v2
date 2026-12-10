@@ -13,6 +13,8 @@ import AppChrome from "@/components/v2/AppChrome";
 import Develop from "@/components/v2/Develop";
 import ScrollTop from "@/components/v2/ScrollTop";
 import { getMe } from "@/lib/me";
+import { getBlogEnabled } from "@/lib/settings";
+import { SiteFlagsProvider } from "@/components/SiteFlags";
 import "./v2.css";
 
 // Display: a grotesque with a width axis, set tight and heavy for headlines.
@@ -97,7 +99,7 @@ export const viewport: Viewport = {
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const { user, me } = await getMe();
+  const [{ user, me }, blogEnabled] = await Promise.all([getMe(), getBlogEnabled()]);
   // The signed-in shell (rail, top bar, tab bar) only appears once a member
   // has finished onboarding; until then they see the public layout.
   const inApp = Boolean(user && me?.onboarded);
@@ -133,10 +135,12 @@ export default async function RootLayout({
               : null,
           }}
         >
-          {inApp && me && <AppChrome me={me} />}
-          <div id="main">{children}</div>
-          <Develop />
-          <ScrollTop />
+          <SiteFlagsProvider value={{ blogEnabled }}>
+            {inApp && me && <AppChrome me={me} />}
+            <div id="main">{children}</div>
+            <Develop />
+            <ScrollTop />
+          </SiteFlagsProvider>
         </AuthProvider>
       </body>
     </html>

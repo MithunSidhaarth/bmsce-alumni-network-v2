@@ -21,3 +21,27 @@ export async function getCareersEnabled(): Promise<boolean> {
     return false;
   }
 }
+
+// Reads the admin-controlled `blog_enabled` flag for Blog & Insights. Unlike
+// Careers this fails open: if the setting can't be read (or the migration has
+// not run yet) the section stays visible rather than vanishing by accident.
+export async function getBlogEnabled(): Promise<boolean> {
+  try {
+    const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!url || !key) return true;
+
+    const res = await fetch(
+      `${url}/rest/v1/site_settings?select=blog_enabled&limit=1`,
+      {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return true;
+    const rows = (await res.json()) as { blog_enabled?: boolean }[];
+    return rows?.[0]?.blog_enabled !== false;
+  } catch {
+    return true;
+  }
+}
