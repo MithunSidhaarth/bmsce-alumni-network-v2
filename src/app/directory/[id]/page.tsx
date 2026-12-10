@@ -5,7 +5,6 @@ import Footer from "@/components/Footer";
 import LinkedInBadge from "@/components/LinkedInBadge";
 import ReportButton from "@/components/ReportButton";
 import ShareButton from "@/components/ShareButton";
-import EmptyState from "@/components/v2/EmptyState";
 import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
 import PostCard from "@/components/v2/PostCard";
@@ -48,20 +47,11 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     .eq("id", id)
     .maybeSingle<Shown>();
 
-  if (!p) {
-    return (
-      <>
-        <main className="mx-auto max-w-2xl px-5 py-20">
-          <EmptyState
-            title="This profile is not visible to you"
-            body="Member profiles are visible to verified members of the Network."
-            action={{ href: "/directory", label: "Back to the Alumni Network" }}
-          />
-        </main>
-        <Footer />
-      </>
-    );
-  }
+  // No row means the id does not exist, or Row Level Security hides it from this
+  // viewer (a student, an unverified or suspended account). Either way the
+  // profile is not here for this request, so return a real 404 rather than a
+  // 200 page — this also avoids revealing that a hidden profile exists.
+  if (!p) notFound();
 
   const own = p.id === me.id;
   // The member's own visibility choices. Their own view and admins see everything.
