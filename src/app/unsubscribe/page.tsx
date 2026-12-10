@@ -27,7 +27,7 @@ export default async function UnsubscribePage({ searchParams }: { searchParams: 
         <h1 className="font-display text-4xl">{done ? "You are unsubscribed" : "That link did not work"}</h1>
         <p className="mt-4 text-ink/70">
           {done
-            ? "You will not receive the BMSCE Alumni Network digest any more. If that was a mistake, you can subscribe again from Blog & Insights at any time."
+            ? "You will not receive the BMSCE Alumni Network digest any more. If that was a mistake, switch it back on in Edit profile at any time."
             : "The unsubscribe link is missing or has expired. Open the link from your most recent digest email and try again."}
         </p>
         <Link href="/blog" className="btn mt-8">

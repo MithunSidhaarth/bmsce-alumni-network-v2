@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import SubscribeForm from "@/components/v2/SubscribeForm";
 import Icon from "@/components/v2/Icon";
 import TransitionLink from "@/components/v2/vt/TransitionLink";
 import { getMe } from "@/lib/me";
@@ -159,7 +158,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           </div>
           <div className="md:pt-4">
             <p className="text-ivory/75">Every edition is assembled from articles published here. No separate newsletter, nothing you cannot read on the site.</p>
-            <SubscribeForm source="blog" tone="dark" />
+            <p className="mt-4 text-ivory/75">Every member gets it by email. You can switch it off in Edit profile, or with the link at the foot of any digest.</p>
           </div>
         </section>
 
