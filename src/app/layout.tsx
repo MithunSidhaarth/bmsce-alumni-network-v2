@@ -15,6 +15,7 @@ import ScrollTop from "@/components/v2/ScrollTop";
 import { getMe } from "@/lib/me";
 import { getBlogEnabled } from "@/lib/settings";
 import { SiteFlagsProvider } from "@/components/SiteFlags";
+import JsonLd, { organizationLd, websiteLd } from "@/lib/seo";
 import "./v2.css";
 
 // Display: a grotesque with a width axis, set tight and heavy for headlines.
@@ -73,6 +74,9 @@ export const metadata: Metadata = {
     template: "%s",
   },
   description,
+  // Search Console verification for the https://bmscealumni.org/ property.
+  // Removing the tag un-verifies the property, so it stays put.
+  verification: { google: "lbo3KpupTy8Nn0ABilA0jiqPnhnAtZoJBHBgZcIkbJ4" },
   applicationName: "BMSCE Alumni Network",
   // The favicon and touch icon are the gear mark: app/icon.png and app/apple-icon.png.
   appleWebApp: { capable: true, title: "BMSCE Alumni", statusBarStyle: "default" },
@@ -114,6 +118,8 @@ export default async function RootLayout({
       className={`${bricolage.variable} ${hanken.variable} ${fraunces.variable} ${caveat.variable} ${dmMono.variable} ${kannada.variable}`}
     >
       <body>
+        {/* One Organization and one WebSite, for every page in the site. */}
+        <JsonLd data={[organizationLd(), websiteLd()]} />
         <a
           href="#main"
           className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded focus:bg-ink focus:px-4 focus:py-2 focus:text-ivory"
