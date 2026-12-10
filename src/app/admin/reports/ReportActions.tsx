@@ -1,45 +1,37 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { setReportStatus } from "@/app/moderation/actions";
-import { said } from "@/lib/fail";
+import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
+import { resolveReport } from "../manage";
 
-export default function ReportActions({ id }: { id: string }) {
-  const [busy, startTransition] = useTransition();
-  const [error, setError] = useState<string | null>(null);
-
-  const act = (status: "resolved" | "dismissed") => {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await setReportStatus(id, status);
-      } catch (e) {
-        setError(said(e) ?? "Failed.");
-      }
-    });
-  };
-
+/** One outcome per report, with an optional note (sent to them for a warning). */
+export default function ReportActions({ id, canActOnMember }: { id: string; canActOnMember: boolean }) {
   return (
-    <div className="flex flex-col items-end gap-2">
-      <div className="flex gap-2">
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => act("resolved")}
-          className="rounded-sm bg-oxblood px-4 py-2 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
-        >
-          Resolve
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => act("dismissed")}
-          className="rounded-sm border border-gold/50 px-4 py-2 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink/70 transition-colors hover:border-oxblood hover:text-oxblood disabled:opacity-60"
-        >
+    <AdminForm action={resolveReport} hidden={{ id }} className="flex w-full flex-col gap-2 sm:w-72">
+      <label>
+        <span className="field-label">Note (a warning sends this to the member)</span>
+        <textarea name="note" rows={2} maxLength={500} className="field" />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <Submit name="action" value="dismissed" className="btn btn-ghost btn-sm">
           Dismiss
-        </button>
+        </Submit>
+        <Submit name="action" value="no_action" className="btn btn-ghost btn-sm">
+          Reviewed, no action
+        </Submit>
+        {canActOnMember && (
+          <>
+            <Submit name="action" value="warned" className="btn btn-sm" confirm="Send this note to the member as a warning?">
+              Warn
+            </Submit>
+            <Submit name="action" value="suspended" className="btn btn-danger btn-sm" confirm="Suspend this member? They keep their content but cannot post or message.">
+              Suspend
+            </Submit>
+            <Submit name="action" value="banned" className="btn btn-danger btn-sm" confirm="Ban this member? They are blocked from the app. You can lift a ban from Members.">
+              Ban
+            </Submit>
+          </>
+        )}
       </div>
-      {error && <p className="font-sans text-xs text-oxblood">{error}</p>}
-    </div>
+    </AdminForm>
   );
 }

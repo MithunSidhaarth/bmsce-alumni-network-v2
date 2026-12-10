@@ -34,6 +34,8 @@ export type Profile = {
   lifecycle_note: string | null;
   suspended_at: string | null;
   suspended_reason: string | null;
+  banned_at: string | null;
+  banned_reason: string | null;
   skills: string[];
   interests: string[];
   privacy: Privacy;

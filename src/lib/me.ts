@@ -14,6 +14,7 @@ export type Me = Pick<
   | "verification_status"
   | "onboarded"
   | "suspended_at"
+  | "banned_at"
   | "privacy"
 >;
 
@@ -28,7 +29,7 @@ export const getMe = cache(async () => {
   const { data } = await supabase
     .from("profiles")
     .select(
-      "id, full_name, photo_url, role, user_type, verification_status, onboarded, suspended_at, privacy"
+      "id, full_name, photo_url, role, user_type, verification_status, onboarded, suspended_at, banned_at, privacy"
     )
     .eq("id", user.id)
     .maybeSingle<Me>();
@@ -39,6 +40,7 @@ export const getMe = cache(async () => {
 export async function requireMember(next: string) {
   const { supabase, user, me } = await getMe();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
+  if (me?.banned_at) redirect("/banned");
   if (!me || !me.onboarded) redirect("/onboarding");
   const isAdmin = me.role === "admin" && !me.suspended_at;
   const verified =
@@ -57,6 +59,7 @@ export async function requireAdmin() {
 export async function actionMember() {
   const { supabase, user, me } = await getMe();
   if (!user || !me) throw fail("You need to be signed in.");
+  if (me.banned_at) throw fail("This account has been banned.");
   if (me.suspended_at) throw fail("This account is suspended.");
   const isAdmin = me.role === "admin";
   if (me.verification_status !== "verified" && !isAdmin) {

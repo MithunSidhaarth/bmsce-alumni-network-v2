@@ -80,9 +80,11 @@ export async function GET(request: Request) {
       if (user) {
         const { data: profile } = await supabase
           .from("profiles")
-          .select("onboarded")
+          .select("onboarded, banned_at")
           .eq("id", user.id)
           .single();
+
+        if (profile?.banned_at) return NextResponse.redirect(`${base}/banned`);
 
         const dest = profile?.onboarded
           ? next
