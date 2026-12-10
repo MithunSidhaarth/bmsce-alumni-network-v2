@@ -14,6 +14,7 @@ import { getMe } from "@/lib/me";
 import { listPosts, myReactions } from "@/lib/posts";
 import { plural } from "@/lib/format";
 import { vt } from "@/lib/vt";
+import JsonLd, { breadcrumbLd } from "@/lib/seo";
 import type { Chapter, PostKind } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -34,10 +35,22 @@ type MemberRow = {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
   const { supabase } = await getMe();
-  const { data } = await supabase.from("chapters").select("name, description").eq("slug", slug).maybeSingle();
+  const { data } = await supabase
+    .from("chapters")
+    .select("name, description, city, country, region")
+    .eq("slug", slug)
+    .maybeSingle();
+  // A slug that matches no chapter has to be a 404, and it has to be raised
+  // here: once the page body starts streaming Next can no longer send a 404
+  // status, which is how /chapters/<anything> used to answer 200 with an
+  // empty page. Metadata runs before the shell is flushed.
+  if (!data) notFound();
+  const place = [data.city, data.country].filter(Boolean).join(", ") || data.region;
   return {
-    title: data ? `${data.name} chapter: BMSCE Alumni Network` : "Chapter: BMSCE Alumni Network",
-    description: data?.description ?? (data ? `The ${data.name} chapter of the BMSCE alumni network.` : undefined),
+    title: `${data.name} chapter: BMSCE Alumni Network`,
+    description:
+      data.description ??
+      `BMSCE alumni in ${place}: the ${data.name} chapter of the BMSCE Alumni Network. Members, events and photos, open to verified alumni and students.`,
     alternates: { canonical: `/chapters/${encodeURIComponent(slug)}` },
   };
 }
@@ -80,6 +93,18 @@ export default async function ChapterPage({
   const canManage = isAdmin || isLead;
   const place = [chapter.city, chapter.country].filter(Boolean).join(", ") || chapter.region;
 
+  // Other chapters in the same region: real internal links for crawlers, and a
+  // way for a signed-out visitor to keep browsing instead of dead-ending.
+  const { data: siblingRows } = await supabase
+    .from("chapters")
+    .select("slug, name")
+    .eq("status", "active")
+    .eq("region", chapter.region)
+    .neq("slug", chapter.slug)
+    .order("name")
+    .limit(8);
+  const siblings = (siblingRows ?? []) as { slug: string; name: string }[];
+
   const posts = verified && tab === "posts" ? await listPosts(supabase, { scope: "chapter", chapterId: chapter.id, limit: 30 }) : [];
   const reactions = me ? await myReactions(supabase, me.id, posts.map((p) => p.id)) : {};
   const now = new Date().toISOString();
@@ -105,6 +130,13 @@ export default async function ChapterPage({
     <>
       <Nav />
       <main className="pb-20">
+        <JsonLd
+          data={breadcrumbLd([
+            { name: "Home", path: "/" },
+            { name: "Chapters", path: "/chapters" },
+            { name: chapter.name, path: `/chapters/${chapter.slug}` },
+          ])}
+        />
         {/* Cover: the city photograph with the chapter name stamped over it. */}
         <header {...vt(`chapter-${chapter.slug}`)} className="relative isolate overflow-hidden bg-brand-ink text-ivory">
           {chapter.cover_url && (
@@ -311,6 +343,23 @@ export default async function ChapterPage({
                 <dt className="text-ink/70">Joining</dt>
                 <dd>{chapter.join_policy === "open" ? "Open to verified members" : "By request, approved by a lead"}</dd>
               </dl>
+              {siblings.length > 0 && (
+                <div className="mt-6 border-t border-ink/10 pt-4">
+                  <h3 className="label-mono text-ink/70">Also in {chapter.region}</h3>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    {siblings.map((s) => (
+                      <li key={s.slug}>
+                        <Link
+                          href={`/chapters/${s.slug}`}
+                          className="inline-flex min-h-9 items-center rounded-full border border-ink/20 px-3 text-sm transition-colors hover:border-ink"
+                        >
+                          {s.name}
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </section>
             {verified && leads.length > 0 && (
               <section>

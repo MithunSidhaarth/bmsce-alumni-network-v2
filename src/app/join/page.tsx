@@ -13,6 +13,8 @@ import { safeNextPath } from "@/lib/nav";
 export const metadata: Metadata = {
   alternates: { canonical: "/join" },
   title: "Join: BMSCE Alumni Network",
+  description:
+    "Join the BMSCE Alumni Network: verify your BMSCE class, find your city chapter, and open the alumni directory, events and The Wall.",
 };
 
 type Props = {
