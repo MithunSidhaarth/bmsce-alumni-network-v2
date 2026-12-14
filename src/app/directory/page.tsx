@@ -91,6 +91,45 @@ export default async function DirectoryPage({
     );
   }
 
+  // Signed in but not approved yet: RLS returns only their own row, so this
+  // used to render as an empty directory with no explanation. Say where they
+  // stand and what happens next instead.
+  const { data: viewer } = await supabase
+    .from("profiles")
+    .select("role, verification_status")
+    .eq("id", user.id)
+    .single();
+  const viewerIsAdmin = viewer?.role === "admin";
+  if (!viewerIsAdmin && viewer?.verification_status !== "verified") {
+    const state = viewer?.verification_status ?? "unverified";
+    return (
+      <Shell>
+        <div className="mt-4 rounded-2xl border border-dashed border-gold/40 bg-ivory-dim/40 px-6 py-20 text-center">
+          <p className="font-display text-2xl italic text-ink">
+            {state === "invited"
+              ? "One more step to open the directory."
+              : state === "rejected"
+                ? "Your verification was not approved."
+                : "Your account is being checked."}
+          </p>
+          <p className="mx-auto mt-3 max-w-md font-sans text-sm leading-relaxed text-ink/70">
+            {state === "invited"
+              ? "Finish your profile and the directory opens straight away."
+              : state === "rejected"
+                ? "If you think that is a mistake, write to us and we will take another look."
+                : "We check that members are from BMSCE, usually within a day. You will get an email when it is done."}
+          </p>
+          <Link
+            href={state === "invited" ? "/onboarding" : "/profile"}
+            className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+          >
+            {state === "invited" ? "Finish your profile" : "Open your profile"}
+          </Link>
+        </div>
+      </Shell>
+    );
+  }
+
   // Filtered, paginated page of results — all in Postgres.
   let query = supabase
     .from("profiles")

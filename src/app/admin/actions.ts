@@ -11,6 +11,7 @@ const STATUS_ACTION: Record<VerificationStatus, string> = {
   verified: "member.verify",
   rejected: "member.reject",
   unverified: "member.unverify",
+  invited: "member.invite",
 };
 
 // Server-side admin gate. RLS + the DB guard trigger also enforce this, but we

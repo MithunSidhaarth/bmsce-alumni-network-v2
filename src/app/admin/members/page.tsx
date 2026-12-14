@@ -59,7 +59,7 @@ export default async function MembersAdmin({
   if (sp.status === "banned") query = query.not("banned_at", "is", null);
   else if (sp.status === "suspended") query = query.not("suspended_at", "is", null);
   else if (sp.status === "admin") query = query.eq("role", "admin");
-  else if (["verified", "unverified", "rejected"].includes(sp.status ?? "")) query = query.eq("verification_status", sp.status!);
+  else if (["invited", "verified", "unverified", "rejected"].includes(sp.status ?? "")) query = query.eq("verification_status", sp.status!);
   if (/^(19|20)\d\d$/.test(sp.batch ?? "")) query = query.eq("graduation_year", Number(sp.batch));
   if (ids) query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
 
@@ -96,6 +96,7 @@ export default async function MembersAdmin({
           <span className="field-label">Status</span>
           <select name="status" defaultValue={sp.status ?? ""} className="field">
             <option value="">Any</option>
+            <option value="invited">Invited (not signed up)</option>
             <option value="verified">Verified</option>
             <option value="unverified">Pending</option>
             <option value="rejected">Rejected</option>
@@ -160,6 +161,8 @@ export default async function MembersAdmin({
                         <Pill tone="good">Verified</Pill>
                       ) : r.verification_status === "rejected" ? (
                         <Pill tone="bad">Rejected</Pill>
+                      ) : r.verification_status === "invited" ? (
+                        <Pill>Invited</Pill>
                       ) : (
                         <Pill tone="warn">Pending</Pill>
                       )}

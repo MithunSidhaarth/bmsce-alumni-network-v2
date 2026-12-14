@@ -1,6 +1,6 @@
 export type UserType = "alumni" | "student";
 export type Role = "member" | "admin";
-export type VerificationStatus = "unverified" | "verified" | "rejected";
+export type VerificationStatus = "invited" | "unverified" | "verified" | "rejected";
 
 export type Profile = {
   id: string;
