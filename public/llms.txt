@@ -1,0 +1,29 @@
+# BMSCE Alumni Network
+
+> The alumni network of B.M.S. College of Engineering (BMSCE), Bengaluru, India: the college's own site for its graduates and current students. 31 city and region chapters across 12 countries, a member directory, chapter communities, reunions and events, careers and mentorship, and The Wall, a noticeboard of moments and announcements. Free for every BMSCE graduate and student.
+
+## Key facts
+
+- College: B.M.S. College of Engineering, Bull Temple Road, Basavanagudi, Bengaluru 560019, Karnataka, India. Founded 1946.
+- Network: the BMSCE Alumni Network, founded 2012, at https://bmscealumni.org.
+- Chapters: 31 city and region chapters across 12 countries, including Bengaluru, Mumbai, Delhi, Hyderabad, Pune, London, Dubai, Singapore, New York, San Francisco, Toronto and Sydney.
+- Who can join: any BMSCE graduate or current student, free. Sign in with Google, LinkedIn or an email link; alumni are verified against college records, and current students join as students.
+- Members get: the member directory, their chapter's page and posts, events, careers and mentorship listings, and The Wall.
+
+## Pages
+
+- https://bmscealumni.org/ - what the Network is, its chapters, and recent moments
+- https://bmscealumni.org/about - the college, the Network, and what it runs
+- https://bmscealumni.org/chapters - every chapter, grouped by region
+- https://bmscealumni.org/notable-alumni - alumni the Network highlights
+- https://bmscealumni.org/events - reunions and events
+- https://bmscealumni.org/noticeboard - The Wall
+- https://bmscealumni.org/careers - jobs, internships and mentorship
+- https://bmscealumni.org/leadership - who runs the Network
+- https://bmscealumni.org/faqs - common questions
+- https://bmscealumni.org/press - press and media
+- https://bmscealumni.org/join - how to join
+
+## Not public
+
+The member directory (/directory) and member profiles (/profile, /p/...) are private to signed-in members. They are not published for indexing, and member data is not available to crawlers. Contact: bmscealumni@bmsce.ac.in.
