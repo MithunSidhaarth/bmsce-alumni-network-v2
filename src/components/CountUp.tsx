@@ -2,9 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 
-// Animates a stat from 0 up to its real value once it scrolls into view —
+// Animates a stat up to its real value once it scrolls into view —
 // parses "55,000+" / "31" into a number + prefix/suffix so the display
 // format doesn't have to be hardcoded per stat.
+//
+// The real figure is what renders first, on the server and in the first client
+// render. Only a figure that starts below the fold counts up, so a crawler
+// that runs scripts, or a reader whose scripts are slow, gets the true number
+// rather than a zero.
 export default function CountUp({
   value,
   duration = 1400,
@@ -13,7 +18,7 @@ export default function CountUp({
   duration?: number;
 }) {
   const ref = useRef<HTMLSpanElement>(null);
-  const [display, setDisplay] = useState(() => zeroed(value));
+  const [display, setDisplay] = useState(value);
 
   useEffect(() => {
     const el = ref.current;
@@ -26,6 +31,10 @@ export default function CountUp({
     }
     const [, prefix, digits, suffix] = match;
     const target = parseInt(digits.replace(/,/g, ""), 10);
+
+    // Already on screen: keep the figure that is already rendered.
+    const box = el.getBoundingClientRect();
+    if (box.top < window.innerHeight && box.bottom > 0) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -48,12 +57,4 @@ export default function CountUp({
   }, [value, duration]);
 
   return <span ref={ref}>{display}</span>;
-}
-
-// Same shape as the target value but zeroed out, for the pre-animation frame.
-function zeroed(value: string) {
-  const match = value.match(/^([^\d]*)([\d,]+)(.*)$/);
-  if (!match) return value;
-  const [, prefix, , suffix] = match;
-  return `${prefix}0${suffix}`;
 }
