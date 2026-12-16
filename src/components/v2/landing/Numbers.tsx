@@ -7,12 +7,17 @@ export type Figure = { value: number; label: string; note: string };
 
 function Counter({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement | null>(null);
+  // The real number is rendered from the first byte and only counts up when
+  // the figure starts below the fold, so a crawler that runs scripts reads 31
+  // and 12 instead of a row of zeros.
   const [shown, setShown] = useState(value);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || !motionOK() || !("IntersectionObserver" in window)) return;
-    setShown(0);
+    // Already on screen when the page settles: leave the figure as it is.
+    const box = el.getBoundingClientRect();
+    if (box.top < window.innerHeight && box.bottom > 0) return;
     let frame = 0;
     const io = new IntersectionObserver(
       ([entry]) => {
