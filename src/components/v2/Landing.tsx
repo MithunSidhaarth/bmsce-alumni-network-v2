@@ -69,7 +69,11 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
       <noscript>
         <style>{`.hero-pre{visibility:visible!important}`}</style>
       </noscript>
-      <HeroDesk prints={HERO} cta={cta} />
+      <HeroDesk
+        prints={HERO}
+        cta={cta}
+        counts={{ chapters: CHAPTER_COUNT, countries: COUNTRY_COUNT }}
+      />
       <VelocityMarquee items={chapters.map((c) => c.name)} />
       <Numbers figures={figures} />
       <Rewind years={YEARS} total={ALL.length} />
