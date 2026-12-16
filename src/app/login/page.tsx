@@ -13,6 +13,8 @@ import { safeNextPath } from "@/lib/nav";
 export const metadata: Metadata = {
   alternates: { canonical: "/login" },
   title: "Sign in: BMSCE Alumni Network",
+  description:
+    "Sign in to the BMSCE Alumni Network with Google, LinkedIn or an email link to open the member directory, your chapter, events and The Wall.",
 };
 
 type Props = {
