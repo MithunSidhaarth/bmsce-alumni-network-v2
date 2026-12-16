@@ -16,6 +16,8 @@ const COLLEGE = {
   name: "B.M.S. College of Engineering",
   alternateName: "BMSCE",
   url: "https://bmsce.ac.in/",
+  sameAs: ["https://en.wikipedia.org/wiki/B._M._S._College_of_Engineering"],
+  foundingDate: "1946",
 };
 
 export function organizationLd() {
@@ -30,6 +32,18 @@ export function organizationLd() {
     description:
       "The alumni network of B.M.S. College of Engineering, Bengaluru: 31 city and region chapters, a member directory, events and The Wall.",
     parentOrganization: COLLEGE,
+    // The Network's own founding year, as the About page states it.
+    foundingDate: "2012",
+    // The college's address, as the About page gives it.
+    address: {
+      "@type": "PostalAddress",
+      postOfficeBoxNumber: "1908",
+      streetAddress: "Bull Temple Road, Basavanagudi",
+      addressLocality: "Bengaluru",
+      addressRegion: "Karnataka",
+      postalCode: "560019",
+      addressCountry: "IN",
+    },
     sameAs: [
       "https://www.linkedin.com/company/bmsce-an",
       "https://www.instagram.com/bmscealumni/",
@@ -53,6 +67,15 @@ export function websiteLd() {
     name: "BMSCE Alumni Network",
     inLanguage: "en-IN",
     publisher: { "@id": ORG_ID },
+    // Site search is the member directory's search box.
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${SITE_URL}/directory?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 }
 
