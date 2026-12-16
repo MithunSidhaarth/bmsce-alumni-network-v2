@@ -45,7 +45,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   // status, which is how /chapters/<anything> used to answer 200 with an
   // empty page. Metadata runs before the shell is flushed.
   if (!data) notFound();
-  const place = [data.city, data.country].filter(Boolean).join(", ") || data.region;
+  // A chapter whose row has no city (Bengaluru's does not) falls back to its
+  // own name, so the copy reads "in and around Bengaluru", not "... India".
+  const place = data.city ? [data.city, data.country].filter(Boolean).join(", ") : data.name;
   return {
     title: `${data.name} chapter: BMSCE Alumni Network`,
     description:
@@ -91,7 +93,9 @@ export default async function ChapterPage({
   const isMember = mineRow?.status === "active";
   const isLead = isMember && mineRow?.role === "lead";
   const canManage = isAdmin || isLead;
-  const place = [chapter.city, chapter.country].filter(Boolean).join(", ") || chapter.region;
+  const place = chapter.city
+    ? [chapter.city, chapter.country].filter(Boolean).join(", ")
+    : chapter.name;
 
   // Other chapters in the same region: real internal links for crawlers, and a
   // way for a signed-out visitor to keep browsing instead of dead-ending.
