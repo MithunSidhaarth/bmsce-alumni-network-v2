@@ -39,7 +39,15 @@ function Letters({ text, className = "" }: { text: string; className?: string })
  * can be grabbed and spun. Everything is CSS 3D transforms (no WebGL), so it
  * stays light on ordinary laptops and phones.
  */
-export default function HeroDesk({ prints, cta }: { prints: Print[]; cta: { href: string; label: string } }) {
+export default function HeroDesk({
+  prints,
+  cta,
+  counts,
+}: {
+  prints: Print[];
+  cta: { href: string; label: string };
+  counts: { chapters: number; countries: number };
+}) {
   const root = useRef<HTMLElement | null>(null);
   const stage = useRef<HTMLDivElement | null>(null);
   const ring = useRef<HTMLDivElement | null>(null);
@@ -186,8 +194,11 @@ export default function HeroDesk({ prints, cta }: { prints: Print[]; cta: { href
             </span>
           </h1>
           <p className="hero-fade mt-6 max-w-[34rem] text-lg leading-relaxed text-ink/75">
-            The alumni network of B.M.S. College of Engineering. Find your class, join your city
-            chapter, and leave something on the wall for whoever comes next.
+            The alumni network of B.M.S. College of Engineering, Bengaluru, with{" "}
+            {counts.chapters} city and region chapters across {counts.countries} countries, a
+            member directory, reunions and The Wall, free for every graduate and student. Find
+            your class, join your city chapter, and leave something on the wall for whoever comes
+            next.
           </p>
           <div className="hero-fade mt-7 flex flex-wrap items-center gap-3">
             <Link href={cta.href} className="btn h-12 px-6 text-base">
