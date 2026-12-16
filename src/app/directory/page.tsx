@@ -13,6 +13,7 @@ import LinkedInBadge from "@/components/LinkedInBadge";
 import MemberPhoto from "@/components/MemberPhoto";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "/directory" },
   title: "Directory: BMSCE Alumni Network",
   description:
     "Search the BMSCE alumni directory by class, branch, city, or company. Find your people.",
