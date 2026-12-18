@@ -6,6 +6,7 @@ import Eyebrow from "@/components/Eyebrow";
 import LoginButtons from "./LoginButtons";
 import { Typewriter } from "@/components/v2/Typewriter";
 import Icon from "@/components/v2/Icon";
+import CheckinBanner from "./CheckinBanner";
 
 // Returning members. Alumni/student switch is client state + replaceState so
 // it is instant (a <Link> would re-render the whole server page).
@@ -13,10 +14,13 @@ export default function LoginPanel({
   initialStudent,
   next,
   error,
+  checkinFor = null,
 }: {
   initialStudent: boolean;
   next: string;
   error: boolean;
+  /** The event's title when signing in from its check-in QR code. */
+  checkinFor?: string | null;
 }) {
   const [isStudent, setIsStudent] = useState(initialStudent);
 
@@ -36,7 +40,8 @@ export default function LoginPanel({
 
   return (
     <>
-      <div className="hidden lg:block">
+      {checkinFor && <CheckinBanner title={checkinFor} mode="login" otherHref={joinHref} />}
+      <div className={checkinFor ? "hidden" : "hidden lg:block"}>
         <Eyebrow>Members</Eyebrow>
         <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.02] tracking-tight text-ink">
           Welcome back,

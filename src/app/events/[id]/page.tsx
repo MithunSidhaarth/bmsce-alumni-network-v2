@@ -16,7 +16,10 @@ import { onboardingPath } from "@/lib/onboarding";
 import { safeUrl } from "@/lib/url";
 import {
   checkinWindow,
+  cleanCode,
+  EXTRAS2_COLUMNS,
   EXTRAS_COLUMNS,
+  type EventExtras2,
   parseStatus,
   PHOTO_COLUMNS,
   readPeople,
@@ -35,7 +38,7 @@ const COLUMNS =
 
 type Props = {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ checkin?: string; src?: string }>;
+  searchParams: Promise<{ checkin?: string; src?: string; c?: string }>;
 };
 
 async function getEvent(id: string) {
@@ -67,7 +70,8 @@ function paragraphs(text: string | null) {
 
 export default async function EventPage({ params, searchParams }: Props) {
   const { id } = await params;
-  const { checkin, src } = await searchParams;
+  const { checkin, src, c } = await searchParams;
+  const venueCode = cleanCode(c);
   const event = await getEvent(id);
   if (!event) notFound();
 
@@ -83,6 +87,13 @@ export default async function EventPage({ params, searchParams }: Props) {
     .eq("id", id)
     .maybeSingle<EventExtras>();
   const extras = extrasError ? null : extrasRow;
+  // Migration 0059's columns; null before it is applied.
+  const { data: extras2Row, error: extras2Error } = await supabase
+    .from("events")
+    .select(EXTRAS2_COLUMNS)
+    .eq("id", id)
+    .maybeSingle<EventExtras2>();
+  const extras2 = extras2Error ? null : extras2Row;
   // The formal presentation: featured events and check-in events.
   const grand = Boolean(extras && (extras.featured || extras.checkin_enabled));
   const checkinOn = Boolean(extras?.checkin_enabled);
@@ -108,6 +119,22 @@ export default async function EventPage({ params, searchParams }: Props) {
   let mineAt: string | null = null;
   let attendees: Attendee[] = [];
   let photos: EventPhoto[] = [];
+  let requiresCode = Boolean(extras2?.checkin_requires_code);
+  let myPosted = 0;
+  let myYear: number | null = null;
+  if (checkinOn && user) {
+    const [{ count: postedCount }, { data: mineRow }] = await Promise.all([
+      supabase
+        .from("gallery_photos")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", id)
+        .eq("source", "member")
+        .eq("uploaded_by", user.id),
+      supabase.from("profiles").select("graduation_year").eq("id", user.id).maybeSingle<{ graduation_year: number | null }>(),
+    ]);
+    myPosted = postedCount ?? 0;
+    myYear = mineRow?.graduation_year ?? null;
+  }
   if (checkinOn) {
     const [{ data: rawStatus }, wall, pics] = await Promise.all([
       supabase.rpc("event_checkin_status", { p_event: id }),
@@ -131,6 +158,7 @@ export default async function EventPage({ params, searchParams }: Props) {
       status = { opensAt: parsed.opensAt, closesAt: parsed.closesAt };
       checkinCount = parsed.count;
       mineAt = parsed.mine;
+      requiresCode = requiresCode || parsed.requiresCode;
     }
     if (Array.isArray(wall.data)) attendees = wall.data as Attendee[];
   }
@@ -160,7 +188,7 @@ export default async function EventPage({ params, searchParams }: Props) {
 
   const here = `/events/${event.id}`;
   const cleanSrc = (src ?? "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 32) || null;
-  const checkinPath = `${here}?checkin=1${cleanSrc ? `&src=${cleanSrc}` : ""}`;
+  const checkinPath = `${here}?checkin=1${cleanSrc ? `&src=${cleanSrc}` : ""}${venueCode ? `&c=${venueCode}` : ""}`;
   const loginHref = `/login?next=${encodeURIComponent(checkinPath)}`;
   const paras = paragraphs(event.description);
   const programme = readProgramme(extras?.programme);
@@ -371,7 +399,12 @@ export default async function EventPage({ params, searchParams }: Props) {
                       loginHref={loginHref}
                       onboardingHref={onboardingPath(null, checkinPath)}
                       highlight={checkin === "1"}
-                      source={cleanSrc}
+                      block={user && me?.suspended_at ? "suspended" : user && !me?.onboarded ? "onboarding" : null}
+                      code={venueCode}
+                      requiresCode={requiresCode}
+                      photosNeedApproval={Boolean(extras2?.photos_need_approval)}
+                      initialPosted={myPosted}
+                      myYear={myYear}
                     />
                   </div>
                 )}

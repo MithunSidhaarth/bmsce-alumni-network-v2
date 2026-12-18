@@ -112,6 +112,16 @@ export default function GalleryLightbox({
     else if (dx < -SWIPE_THRESHOLD) goNext();
   };
 
+  // The list changed under us (a photo was deleted or hidden): close rather
+  // than show nothing or a different photo.
+  const closeRef = useRef(onClose);
+  useEffect(() => {
+    closeRef.current = onClose;
+  });
+  useEffect(() => {
+    if (!photo) closeRef.current();
+  }, [photo]);
+
   if (!photo) return null;
 
   return (

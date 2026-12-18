@@ -11,6 +11,7 @@ import JoinPanel from "./JoinPanel";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
+import { checkinEventTitle } from "@/lib/eventRedirect";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/join" },
@@ -44,6 +45,8 @@ export default async function JoinPage({ searchParams }: Props) {
       .single();
     redirect(profile?.onboarded ? next : onboardingPath(null, next));
   }
+
+  const checkinFor = await checkinEventTitle(next);
 
   return (
     <>
@@ -130,7 +133,7 @@ export default async function JoinPage({ searchParams }: Props) {
               </>
             }
           >
-            <JoinPanel initialStudent={isStudent} next={next} error={!!error} />
+            <JoinPanel initialStudent={isStudent} next={next} error={!!error} checkinFor={checkinFor} />
           </AuthSplit>
         </section>
       </main>

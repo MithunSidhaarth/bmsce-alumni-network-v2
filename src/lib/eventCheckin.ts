@@ -17,6 +17,20 @@ export type EventExtras = {
   contact_email: string | null;
 };
 
+/** Columns added by migration 0059; read separately so older databases still work. */
+export type EventExtras2 = {
+  ends_at: string | null;
+  checkin_requires_code: boolean | null;
+  photos_need_approval: boolean | null;
+};
+export const EXTRAS2_COLUMNS = "ends_at, checkin_requires_code, photos_need_approval";
+
+/** A venue code from the URL (?c=), cleaned, or null. */
+export function cleanCode(v: string | null | undefined): string | null {
+  const t = (v ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 12);
+  return t.length >= 4 ? t : null;
+}
+
 export const EXTRAS_COLUMNS =
   "slug, featured, checkin_enabled, checkin_opens_at, checkin_closes_at, subtitle, programme, people, register_url, contact_email";
 
@@ -57,6 +71,8 @@ export type CheckinStatus = {
   count: number;
   /** When the signed-in member checked in, or null. */
   mine: string | null;
+  /** Check-in needs the venue code (migration 0059). */
+  requiresCode: boolean;
 };
 
 export type Attendee = {
@@ -107,6 +123,7 @@ export function parseStatus(raw: unknown): CheckinStatus | null {
     closesAt: r.closes_at,
     count: typeof r.count === "number" ? r.count : Number(r.count) || 0,
     mine: typeof r.mine === "string" ? r.mine : null,
+    requiresCode: r.requires_code === true,
   };
 }
 
@@ -117,3 +134,32 @@ export function attendeeLine(a: Pick<Attendee, "branch" | "graduation_year" | "u
   if (a.graduation_year) parts.push(a.user_type === "student" ? `Batch of ${a.graduation_year}` : `Class of ${a.graduation_year}`);
   return parts.join(" · ");
 }
+
+/** The most photos one member can post for one event (event_photo_add). */
+export const PHOTO_LIMIT = 10;
+
+/**
+ * A message fit to show a member, from a Supabase, storage or browser error.
+ * Messages our own database functions raise are already written for people
+ * and pass through; technical ones (JWT, RLS, network, decoding) are mapped.
+ */
+export function friendlyError(e: unknown, fallback = "That did not go through. Please try again."): string {
+  const msg = String((e as { message?: unknown } | null)?.message ?? "").trim();
+  if (!msg) return fallback;
+  if (/jwt|refresh token|not authenticated|auth session missing/i.test(msg))
+    return "You were signed out. Refresh the page and sign in again.";
+  if (/failed to fetch|network|load failed|timed? ?out|fetch error/i.test(msg))
+    return "The connection dropped. Check your signal and try again.";
+  if (/row-level security|violates|permission denied|unauthori[sz]ed|403/i.test(msg))
+    return "You can't do that right now. Refresh the page and try again.";
+  if (/payload too large|exceeded the maximum|entity too large|413/i.test(msg))
+    return "That photo is too large. Try a smaller one.";
+  if (/could not be decoded|decode|source image/i.test(msg))
+    return "This photo could not be opened. Try a JPEG or PNG, or take a screenshot of it.";
+  if (/duplicate|already exists/i.test(msg)) return "That was already saved.";
+  if (/too many/i.test(msg)) return "Too many tries. Please wait a minute.";
+  // Our own SQL messages: short, plain, end with a full stop.
+  if (msg.length <= 140 && /^[A-Z][^{}<>]*[.!]$/.test(msg) && !/sql|relation|column|function|syntax/i.test(msg)) return msg;
+  return fallback;
+}
+

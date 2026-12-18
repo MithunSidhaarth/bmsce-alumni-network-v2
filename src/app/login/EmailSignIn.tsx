@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
@@ -149,6 +150,15 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
           about an hour.
         </p>
         <p className="mt-3 text-xs text-ink/75">Open it in this browser. Nothing there? Check spam or promotions.</p>
+        <p className="mt-3 text-sm text-ink/80">
+          No account yet?{" "}
+          <Link
+            href={`/join?${new URLSearchParams({ ...(userType === "student" ? { as: "student" } : {}), ...(next !== "/" ? { next } : {}) }).toString()}`}
+            className="font-semibold text-blue underline underline-offset-4"
+          >
+            Join with this email
+          </Link>
+        </p>
         {error && <p role="alert" className="mt-3 text-sm text-pin">{error}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={resend} disabled={busy || wait > 0} className="btn btn-ghost btn-sm min-w-[8.5rem] tabular-nums">

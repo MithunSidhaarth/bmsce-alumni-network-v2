@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
+import { checkinEventTitle } from "@/lib/eventRedirect";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/login" },
@@ -47,6 +48,8 @@ export default async function LoginPage({ searchParams }: Props) {
         : onboardingPath(null, next)
     );
   }
+
+  const checkinFor = await checkinEventTitle(next);
 
   return (
     <>
@@ -100,7 +103,7 @@ export default async function LoginPage({ searchParams }: Props) {
               </>
             }
           >
-            <LoginPanel initialStudent={isStudent} next={next} error={!!error} />
+            <LoginPanel initialStudent={isStudent} next={next} error={!!error} checkinFor={checkinFor} />
           </AuthSplit>
         </section>
       </main>
