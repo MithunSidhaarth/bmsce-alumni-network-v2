@@ -16,6 +16,8 @@ type Claimed = {
   unread: number;
   thread_id: string;
   unsubscribe_token: string;
+  /** Earlier failed attempts (0051); absent before that migration. */
+  attempts?: number;
 };
 
 const esc = (s: string) =>
@@ -83,38 +85,91 @@ export function renderMessageEmail(m: Claimed) {
   return { subject, html, text, unsubscribe };
 }
 
-/** Send every message email that is due. Never throws. */
-export async function dispatchMessageEmails(): Promise<{ configured: boolean; sent: number; failed: number }> {
-  const secret = serverSecret();
-  const result = { configured: Boolean(secret && mailerConfigured()), sent: 0, failed: 0 };
-  if (!result.configured) return result;
+const sleep = (ms: number) => new Promise((res) => setTimeout(res, ms));
+
+/** The RFC 8058 one-click endpoint (POST); a GET there opens the confirm page. */
+export function messageOneClickUrl(token: string) {
+  return `${siteUrl()}/api/unsubscribe/messages?token=${encodeURIComponent(token)}`;
+}
+
+type SendOutcome = "sent" | "retry" | "dropped";
+
+async function sendMessageEmail(m: Claimed): Promise<SendOutcome> {
+  const { subject, html, text } = renderMessageEmail(m);
   try {
-    const { data, error } = await serverClient().rpc("message_email_claim", { p_secret: secret, p_limit: 50 });
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        from: process.env.NEWSLETTER_FROM,
+        to: [m.email],
+        subject,
+        html,
+        text,
+        headers: {
+          "List-Unsubscribe": `<${messageOneClickUrl(m.unsubscribe_token)}>`,
+          "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+        },
+      }),
+      signal: AbortSignal.timeout(15000),
+    });
+    if (res.ok) return "sent";
+    // Rate limited or a provider/server error: try again later. Anything else
+    // (invalid address, rejected content) will not get better by retrying.
+    return res.status === 429 || res.status >= 500 ? "retry" : "dropped";
+  } catch {
+    return "retry"; // network error or timeout
+  }
+}
+
+/**
+ * Send every message email that is due. Never throws.
+ *
+ * Claims a small number at a time and sends them in pairs with a pause in
+ * between, which keeps inside Resend's default rate limit. Anything that
+ * fails for a temporary reason, or that this call had no time left for, goes
+ * back to the outbox with message_email_requeue, which backs off and gives up
+ * after a few attempts.
+ */
+export async function dispatchMessageEmails(): Promise<{ configured: boolean; sent: number; failed: number; requeued: number }> {
+  const secret = serverSecret();
+  const result = { configured: Boolean(secret && mailerConfigured()), sent: 0, failed: 0, requeued: 0 };
+  if (!result.configured) return result;
+  const supabase = serverClient();
+  const BATCH = 2;
+  const PAUSE_MS = 1100;
+  const BUDGET_MS = 40_000;
+  const started = Date.now();
+  try {
+    const { data, error } = await supabase.rpc("message_email_claim", { p_secret: secret, p_limit: 20 });
     if (error || !data) return result;
-    await Promise.all(
-      (data as Claimed[]).map(async (m) => {
-        const { subject, html, text, unsubscribe } = renderMessageEmail(m);
-        try {
-          const res = await fetch("https://api.resend.com/emails", {
-            method: "POST",
-            headers: { Authorization: `Bearer ${process.env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({
-              from: process.env.NEWSLETTER_FROM,
-              to: [m.email],
-              subject,
-              html,
-              text,
-              headers: { "List-Unsubscribe": `<${unsubscribe}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
-            }),
-            signal: AbortSignal.timeout(15000),
-          });
-          if (res.ok) result.sent += 1;
-          else result.failed += 1;
-        } catch {
+    const rows = data as Claimed[];
+    const retry: Claimed[] = [];
+    let i = 0;
+    for (; i < rows.length; i += BATCH) {
+      if (Date.now() - started > BUDGET_MS) break;
+      const batch = rows.slice(i, i + BATCH);
+      const outcomes = await Promise.all(batch.map((m) => sendMessageEmail(m)));
+      outcomes.forEach((o, k) => {
+        if (o === "sent") result.sent += 1;
+        else {
           result.failed += 1;
+          if (o === "retry") retry.push(batch[k]);
         }
-      })
-    );
+      });
+      if (i + BATCH < rows.length) await sleep(PAUSE_MS);
+    }
+    // Claimed but not attempted (out of time): hand back without counting
+    // an attempt against them.
+    const untried = rows.slice(i).map((m) => ({ ...m, attempts: Math.max(0, (m.attempts ?? 0) - 1) }));
+    const back = [...retry, ...untried];
+    if (back.length) {
+      const { data: n } = await supabase.rpc("message_email_requeue", {
+        p_secret: secret,
+        p_items: back.map((m) => ({ thread_id: m.thread_id, token: m.unsubscribe_token, attempts: m.attempts ?? 0 })),
+      });
+      result.requeued = typeof n === "number" ? n : 0;
+    }
   } catch {
     // Best effort: the message itself is already delivered in the app.
   }

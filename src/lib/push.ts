@@ -7,7 +7,11 @@
 import webpush from "web-push";
 import { serverClient, serverSecret } from "@/lib/server/cron";
 
-type Claimed = { endpoint: string; p256dh: string; auth_key: string; title: string; body: string | null; link: string | null };
+type Claimed = {
+  endpoint: string; p256dh: string; auth_key: string; title: string; body: string | null; link: string | null;
+  /** Added in migration 0051; absent before it. */
+  user_id?: string; attempts?: number;
+};
 
 export function pushConfigured(): boolean {
   return Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY && serverSecret());
@@ -37,26 +41,55 @@ export async function sendPush(
   }
 }
 
-/** Deliver everything waiting in the outbox. Safe to call often; never throws. */
-export async function dispatchPush(): Promise<{ configured: boolean; sent: number; gone: number; failed: number }> {
-  const result = { configured: pushConfigured(), sent: 0, gone: 0, failed: 0 };
+/**
+ * Deliver everything waiting in the outbox. Safe to call often; never throws.
+ *
+ * Sends in small parallel batches rather than all at once. A device that
+ * fails for a temporary reason gets the message again later (push_requeue
+ * backs off and gives up after a few attempts); devices that are gone are
+ * removed.
+ */
+export async function dispatchPush(): Promise<{ configured: boolean; sent: number; gone: number; failed: number; requeued: number }> {
+  const result = { configured: pushConfigured(), sent: 0, gone: 0, failed: 0, requeued: 0 };
   if (!result.configured) return result;
   try {
     const supabase = serverClient();
     const secret = serverSecret()!;
     const { data, error } = await supabase.rpc("push_claim", { p_secret: secret, p_limit: 100 });
     if (error || !data) return result;
+    const rows = data as Claimed[];
     const gone: string[] = [];
-    await Promise.all(
-      (data as Claimed[]).map(async (row) => {
-        const outcome = await sendPush(row, row);
+    const retry: Claimed[] = [];
+    const BATCH = 10;
+    for (let i = 0; i < rows.length; i += BATCH) {
+      const batch = rows.slice(i, i + BATCH);
+      const outcomes = await Promise.all(batch.map((row) => sendPush(row, row)));
+      outcomes.forEach((outcome, k) => {
         if (outcome === "sent") result.sent += 1;
-        else if (outcome === "gone") gone.push(row.endpoint);
-        else result.failed += 1;
-      })
-    );
+        else if (outcome === "gone") gone.push(batch[k].endpoint);
+        else {
+          result.failed += 1;
+          retry.push(batch[k]);
+        }
+      });
+    }
     result.gone = gone.length;
     if (gone.length) await supabase.rpc("push_prune", { p_secret: secret, p_endpoints: [...new Set(gone)] });
+    const requeue = retry.filter((r) => r.user_id);
+    if (requeue.length) {
+      const { data: n } = await supabase.rpc("push_requeue", {
+        p_secret: secret,
+        p_items: requeue.map((r) => ({
+          user_id: r.user_id,
+          endpoint: r.endpoint,
+          title: r.title,
+          body: r.body,
+          link: r.link,
+          attempts: r.attempts ?? 0,
+        })),
+      });
+      result.requeued = typeof n === "number" ? n : 0;
+    }
   } catch {
     // Delivery is best effort: the notification itself is already stored.
   }
