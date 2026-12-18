@@ -6,9 +6,11 @@ import type { User } from "@supabase/supabase-js";
 import ProfileWizard, { type Prefill } from "./ProfileWizard";
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRIES } from "@/lib/constants";
-import type { Profile } from "@/lib/types";
+import { isAllowedPhotoUrl } from "@/lib/url";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { safeNextPath } from "@/lib/nav";
 import { getVerificationState, verifyPath } from "@/lib/verification";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -36,10 +38,9 @@ export default async function OnboardingPage({
 
   if (!user) redirect(next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   // The verification step (LinkedIn or a document) comes right after the
@@ -105,7 +106,8 @@ function prefillFrom(user: User): Prefill {
   return {
     provider: str(user.app_metadata?.provider) ?? "email",
     name: str(m.full_name) ?? str(m.name) ?? ([str(m.given_name), str(m.family_name)].filter(Boolean).join(" ") || null),
-    photo: photo && /^https:\/\//.test(photo) ? photo : null,
+    // Only hosts the database accepts for photo_url (see isAllowedPhotoUrl).
+    photo: photo && isAllowedPhotoUrl(photo) ? photo : null,
     country,
   };
 }

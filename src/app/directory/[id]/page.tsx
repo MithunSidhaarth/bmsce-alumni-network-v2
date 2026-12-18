@@ -11,9 +11,11 @@ import PostCard from "@/components/v2/PostCard";
 import { deptLine, idLines, classOf } from "@/lib/dept";
 import { requireMember } from "@/lib/me";
 import { listPosts, myReactions } from "@/lib/posts";
+import { rateLimit } from "@/lib/rateLimit";
 import { getCareersEnabled } from "@/lib/settings";
 import { safeUrl } from "@/lib/url";
 import type { EducationEntry, Privacy, Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Member profile: BMSCE Alumni Network",
@@ -24,7 +26,7 @@ export const dynamic = "force-dynamic";
 type Shown = Pick<
   Profile,
   | "id" | "full_name" | "photo_url" | "user_type" | "job_title" | "company" | "graduation_year" | "branch"
-  | "current_city" | "country" | "industry" | "linkedin_url" | "linkedin_verified" | "bio" | "is_mentor"
+  | "current_city" | "country" | "industry" | "linkedin_verified" | "bio" | "is_mentor"
   | "mentor_bio" | "skills" | "interests" | "privacy" | "verification_status" | "usn" | "degree" | "created_at"
 >;
 
@@ -37,15 +39,51 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   const { supabase, me, verified, isAdmin } = await requireMember(`/directory/${id}`);
   const careersEnabledPromise = getCareersEnabled();
 
-  // Row Level Security decides who can load this row at all: verified members
-  // see verified members; contact details live in a separate, stricter table.
-  const { data: p } = await supabase
-    .from("profiles")
+  // Same generous per-member budget as the directory list: reading profiles
+  // one by one is how a scraper would go around the list's page cap.
+  if (id !== me.id && !isAdmin) {
+    let tooFast = false;
+    try {
+      await rateLimit(supabase, `directory:${me.id}`, 300, 3600);
+    } catch {
+      tooFast = true;
+    }
+    if (tooFast) {
+      return (
+        <>
+          <main className="mx-auto max-w-2xl px-5 py-20">
+            <EmptyState
+              title="That is a lot of profiles"
+              body="Please take a short break and try again in a little while."
+              action={{ href: "/directory", label: "Back to the Alumni Network" }}
+            />
+          </main>
+          <Footer />
+        </>
+      );
+    }
+  }
+
+  // member_directory decides who can load this row at all (verified members
+  // see verified members) and masks work, location, field and LinkedIn by the
+  // member's own switches; their own view and admins see everything. The ID
+  // number is never shown to other members: it is read only for the member
+  // themselves or an admin. Contact details live in a stricter table.
+  const { data: row } = await supabase
+    .from("member_directory")
     .select(
-      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_url, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, usn, degree, created_at"
+      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_url, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, degree, created_at"
     )
     .eq("id", id)
-    .maybeSingle<Shown>();
+    .maybeSingle<Omit<Shown, "usn"> & { linkedin_url: string | null }>();
+  const ownUsn =
+    row && (id === me.id || isAdmin)
+      ? ((await profileRows(supabase).eq("id", id).select("usn").maybeSingle<{ usn: string | null }>()).data?.usn ?? null)
+      : null;
+  const p: Shown | null = row ? { ...row, usn: ownUsn } : null;
+  const card = row
+    ? { linkedin_url: row.linkedin_url, company: row.company, job_title: row.job_title, current_city: row.current_city, industry: row.industry }
+    : null;
 
   // No row means the id does not exist, or Row Level Security hides it from this
   // viewer (a student, an unverified or suspended account). Either way the
@@ -78,9 +116,9 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     own || !verified ? Promise.resolve({ data: false }) : supabase.rpc("can_dm", { p_target: id }),
   ]);
   const reactions = await myReactions(supabase, me.id, posts.map((x) => x.id));
-  const role = showWork ? [p.job_title, p.company].filter(Boolean).join(" at ") : "";
-  const place = showLocation ? [p.current_city, p.country].filter(Boolean).join(", ") : "";
-  const linkedin = showLinkedin ? safeUrl(p.linkedin_url) : null;
+  const role = showWork ? [card?.job_title, card?.company].filter(Boolean).join(" at ") : "";
+  const place = showLocation ? [card?.current_city, p.country].filter(Boolean).join(", ") : "";
+  const linkedin = showLinkedin ? safeUrl(card?.linkedin_url) : null;
   const myChapters = ((chapters.data ?? []) as { role: string; chapter: { name: string; slug: string } | { name: string; slug: string }[] | null }[])
     .map((c) => ({ role: c.role, ...(Array.isArray(c.chapter) ? c.chapter[0] : c.chapter) }))
     .filter((c): c is { role: string; name: string; slug: string } => Boolean(c?.slug));
@@ -197,7 +235,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
         </div>
 
           <aside className="flex flex-col gap-7 lg:col-start-1 lg:row-start-2">
-            {showIndustry && p.industry && <Block title="Field of work"><p className="text-sm">{p.industry}</p></Block>}
+            {showIndustry && card?.industry && <Block title="Field of work"><p className="text-sm">{card.industry}</p></Block>}
             {p.skills.length > 0 && (
               <Block title="Skills"><Tags items={p.skills} /></Block>
             )}

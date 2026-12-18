@@ -6,6 +6,7 @@ import { deptLine, idLines } from "@/lib/dept";
 import { initials } from "@/lib/format";
 import { ogFonts, ogPicture } from "@/lib/og";
 import { createClient } from "@/lib/supabase/server";
+import { profileRows } from "@/lib/profileRows";
 
 // The signed-in member's own ID card as a picture they can save and share.
 // It is only ever drawn for the person asking.
@@ -22,10 +23,9 @@ export async function GET() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return new Response("Sign in to save your ID card.", { status: 401 });
-  const { data: p } = await supabase
-    .from("profiles")
-    .select("id, full_name, photo_url, branch, usn, graduation_year, user_type")
+  const { data: p } = await profileRows(supabase)
     .eq("id", user.id)
+    .select("id, full_name, photo_url, branch, usn, graduation_year, user_type")
     .maybeSingle();
   if (!p) return new Response("Finish your profile first.", { status: 404 });
 

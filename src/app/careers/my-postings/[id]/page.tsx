@@ -74,7 +74,7 @@ export default async function PostingApplicantsPage({
   const peopleById = new Map<string, ApplicantProfile>();
   if (applications.length) {
     const { data: people } = await supabase
-      .from("profiles")
+      .from("member_directory")
       .select(
         "id, full_name, photo_url, branch, graduation_year, job_title, company, user_type"
       )

@@ -125,9 +125,20 @@ export default function ProfileWizard({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
+  // A profile that was already saved once (onboarded, e.g. "skip for now")
+  // keeps its membership type: it only moves on the passing-out date or by
+  // an admin, and the database rejects a change.
+  const typeLocked = Boolean(initial?.onboarded);
   const [userType, setUserType] = useState<UserType>(
-    isCollegeEmail ? "student" : initial?.user_type ?? requestedUserType ?? "alumni"
+    typeLocked && initial ? initial.user_type : isCollegeEmail ? "student" : initial?.user_type ?? requestedUserType ?? "alumni"
   );
+  // After verification, values already on the ID card are fixed; empty ones
+  // can still be filled in. Locked values are never re-sent.
+  const identityLocked = Boolean(initial?.onboarded) && initial?.verification_status === "verified" && initial?.role !== "admin";
+  const lockedYear = identityLocked && initial?.graduation_year != null;
+  const lockedDegree = identityLocked && Boolean(initial?.degree);
+  const lockedBranch = identityLocked && Boolean(initial?.branch);
+  const lockedPassingOut = Boolean(initial?.onboarded) && Boolean(initial?.passing_out_date) && initial?.role !== "admin";
   const [gradYear, setGradYear] = useState(initial?.graduation_year ? String(initial.graduation_year) : "");
   const [degree, setDegree] = useState(initial?.degree ?? "");
   const knownBranch = BRANCH_CHOICES.some((b) => b.value === initial?.branch);
@@ -282,14 +293,16 @@ export default function ProfileWizard({
       const li = normalizeLinkedInUrl(linkedin);
       const { error } = await supabase.from("profiles").upsert(
         {
+          // Never add role, verification_status, lifecycle_* or
+          // linkedin_verified here: the insert guard forces them.
           id: userId,
-          user_type: userType,
+          ...(typeLocked ? {} : { user_type: userType }),
           full_name: fullName.trim(),
           photo_url: photo,
-          graduation_year: Number(gradYear),
-          degree,
-          branch: branch === "Other" ? branchOther.trim() : branch,
-          ...(isStudent && passingOut && passingOut !== (initial?.passing_out_date ?? "") ? { passing_out_date: passingOut } : {}),
+          ...(lockedYear ? {} : { graduation_year: Number(gradYear) }),
+          ...(lockedDegree ? {} : { degree }),
+          ...(lockedBranch ? {} : { branch: branch === "Other" ? branchOther.trim() : branch }),
+          ...(isStudent && !lockedPassingOut && passingOut && passingOut !== (initial?.passing_out_date ?? "") ? { passing_out_date: passingOut } : {}),
           current_city: city.trim(),
           country,
           state: stateField.trim() || null,
@@ -324,12 +337,12 @@ export default function ProfileWizard({
       const { error } = await supabase.from("profiles").upsert(
         {
           id: userId,
-          user_type: userType,
+          ...(typeLocked ? {} : { user_type: userType }),
           full_name: fullName.trim() || prefill.name || null,
           photo_url: photoUrl || null,
-          ...(gradYear ? { graduation_year: Number(gradYear) } : {}),
-          ...(degree ? { degree } : {}),
-          ...(branch && (branch !== "Other" || branchOther.trim()) ? { branch: branch === "Other" ? branchOther.trim() : branch } : {}),
+          ...(gradYear && !lockedYear ? { graduation_year: Number(gradYear) } : {}),
+          ...(degree && !lockedDegree ? { degree } : {}),
+          ...(branch && !lockedBranch && (branch !== "Other" || branchOther.trim()) ? { branch: branch === "Other" ? branchOther.trim() : branch } : {}),
           ...(city.trim() ? { current_city: city.trim(), country } : {}),
           ...(li.ok && li.url ? { linkedin_url: li.url } : {}),
           onboarded: true,
@@ -583,7 +596,7 @@ export default function ProfileWizard({
 
               {s.key === "bmsce" && (
                 <>
-                  {!isCollegeEmail && (
+                  {!isCollegeEmail && !typeLocked && (
                     <fieldset>
                       <legend className="field-label">I am</legend>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -614,6 +627,7 @@ export default function ProfileWizard({
                       id="ob-year"
                       className="field ob-field sm:max-w-[14rem]"
                       value={gradYear}
+                      disabled={lockedYear}
                       aria-invalid={Boolean(errors.gradYear)}
                       onChange={(e) => { setGradYear(e.target.value); clear("gradYear"); }}
                     >
@@ -630,7 +644,7 @@ export default function ProfileWizard({
                     options={DEGREE_CHOICES}
                     value={degree}
                     error={errors.degree}
-                    onChange={(v) => { setDegree(v); clear("degree"); }}
+                    onChange={(v) => { if (lockedDegree) return; setDegree(v); clear("degree"); }}
                   />
                   <div>
                     <Choices
@@ -640,13 +654,14 @@ export default function ProfileWizard({
                       options={BRANCH_CHOICES}
                       value={branch}
                       error={errors.branch}
-                      onChange={(v) => { setBranch(v); clear("branch"); }}
+                      onChange={(v) => { if (lockedBranch) return; setBranch(v); clear("branch"); }}
                     />
                     <Reveal open={branch === "Other"}>
                       <input
                         aria-label="Your branch"
                         className="field ob-field mt-3 sm:max-w-sm"
                         value={branchOther}
+                        disabled={lockedBranch}
                         onChange={(e) => { setBranchOther(e.target.value.slice(0, 80)); clear("branch"); }}
                         placeholder="Your branch"
                         tabIndex={branch === "Other" ? 0 : -1}
@@ -660,6 +675,7 @@ export default function ProfileWizard({
                         type="date"
                         className="field ob-field sm:max-w-[14rem]"
                         value={passingOut}
+                        disabled={lockedPassingOut}
                         aria-invalid={Boolean(errors.passingOut)}
                         tabIndex={isStudent ? 0 : -1}
                         onChange={(e) => { setPassingOut(e.target.value); clear("passingOut"); }}

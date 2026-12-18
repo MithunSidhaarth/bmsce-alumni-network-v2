@@ -27,6 +27,7 @@ export default function ProfileSettings({
   usn,
   degree,
   isStudent = false,
+  identityLocked = false,
 }: {
   userId: string;
   skills: string[];
@@ -37,6 +38,8 @@ export default function ProfileSettings({
   /** Their BMSCE degree, if given: shown as "BE ECE '04" beside their name. */
   degree: string | null;
   isStudent?: boolean;
+  /** Verified, set-up profile: an ID number or degree already given is fixed. */
+  identityLocked?: boolean;
 }) {
   const router = useRouter();
   const [skillText, setSkillText] = useState(skills.join(", "));
@@ -46,6 +49,8 @@ export default function ProfileSettings({
   const [usnText, setUsnText] = useState(usn ?? "");
   const [state, setState] = useState<{ ok?: string; error?: string }>({});
   const [pending, start] = useTransition();
+  const usnLocked = identityLocked && Boolean(usn);
+  const degreeLocked = identityLocked && Boolean(degree);
 
   const save = () =>
     start(async () => {
@@ -55,11 +60,22 @@ export default function ProfileSettings({
         setState({ error: "An ID number is 6 to 12 letters and digits, for example 1BM19CS001." });
         return;
       }
+      // Fields locked after verification are left out, never re-sent.
       const { error } = await createClient()
         .from("profiles")
-        .update({ skills: clean(skillText), interests: clean(interestText), privacy: p, usn: roll || null, degree: degreeText || null })
+        .update({
+          skills: clean(skillText),
+          interests: clean(interestText),
+          privacy: p,
+          ...(usnLocked ? {} : { usn: roll || null }),
+          ...(degreeLocked ? {} : { degree: degreeText || null }),
+        })
         .eq("id", userId);
-      if (error) setState({ error: error.message });
+      if (error)
+        setState({
+          error:
+            error.code === "23505" ? "That ID number is already on another member's profile. Ask an admin if it is yours." : error.message,
+        });
       else {
         setState({ ok: "Saved." });
         router.refresh();
@@ -95,7 +111,7 @@ export default function ProfileSettings({
 
       <label className="mt-4 block sm:max-w-xs">
         <span className="field-label">Your BMSCE degree, optional</span>
-        <select value={degreeText} onChange={(e) => setDegreeText(e.target.value)} className="field">
+        <select value={degreeText} onChange={(e) => setDegreeText(e.target.value)} className="field" disabled={degreeLocked}>
           <option value="">Not shown</option>
           {DEGREES.map((d) => (
             <option key={d} value={d}>
@@ -111,12 +127,17 @@ export default function ProfileSettings({
         <input
           value={usnText}
           onChange={(e) => setUsnText(e.target.value.toUpperCase())}
+          disabled={usnLocked}
           maxLength={14}
           autoCapitalize="characters"
           className="field font-mono"
           placeholder="1BM19CS001"
         />
-        <span className="mt-1 block text-xs text-ink/70">Printed on your ID card, which other members can see on your profile.</span>
+        <span className="mt-1 block text-xs text-ink/70">
+          {usnLocked
+            ? "Locked after verification. Ask an admin to correct it."
+            : "Printed on your ID card, which other members can see on your profile."}
+        </span>
       </label>
 
       <fieldset className="mt-7">

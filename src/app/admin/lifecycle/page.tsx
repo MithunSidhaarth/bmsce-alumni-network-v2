@@ -5,6 +5,7 @@ import { AdminHeader, Empty, Panel, Pill, table } from "@/components/v2/admin/ui
 import { runLifecycleNow, setMembership, setPassingOutDate } from "../manage";
 import { requireAdmin } from "@/lib/me";
 import { longDate, shortDate, clockTime } from "@/lib/format";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = { title: "Student to alumni · Admin" };
 export const dynamic = "force-dynamic";
@@ -34,13 +35,12 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
 
   const [review, due, events, runs, selected] = await Promise.all([
     supabase.rpc("lifecycle_needs_review"),
-    supabase
-      .from("profiles")
-      .select("id, full_name, passing_out_date, lifecycle_hold")
+    profileRows(supabase)
       .eq("user_type", "student")
       .not("passing_out_date", "is", null)
       .order("passing_out_date")
-      .limit(25),
+      .limit(25)
+      .select("id, full_name, passing_out_date, lifecycle_hold"),
     supabase
       .from("membership_events")
       .select("id, profile_id, from_type, to_type, reason, passing_out_date, note, created_at, profile:profiles!membership_events_profile_id_fkey(full_name), actor:profiles!membership_events_actor_id_fkey(full_name)")
@@ -48,10 +48,11 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
       .limit(member ? 200 : 40),
     supabase.from("job_runs").select("id, ok, detail, finished_at").eq("job", "membership_lifecycle").order("id", { ascending: false }).limit(8),
     member
-      ? supabase.from("profiles").select("id, full_name, user_type, graduation_year, passing_out_date, lifecycle_hold, lifecycle_note").eq("id", member).maybeSingle()
+      ? profileRows(supabase).eq("id", member).select("id, full_name, user_type, graduation_year, passing_out_date, lifecycle_hold, lifecycle_note").maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
 
+  const dueRows = (due.data ?? []) as unknown as { id: string; full_name: string | null; passing_out_date: string | null; lifecycle_hold: boolean }[];
   const m = selected.data as Member | null;
   const history = (events.data ?? []).filter((e) => !member || e.profile_id === member);
   const needs = (review.data ?? []) as { id: string; full_name: string | null; graduation_year: number | null; reason: string }[];
@@ -151,11 +152,11 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
       </Panel>
 
       <Panel title="Next to graduate">
-        {(due.data ?? []).length === 0 ? (
+        {dueRows.length === 0 ? (
           <p className="text-sm text-ink/70">No student has a passing-out date on file.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-ink/10 text-sm">
-            {due.data!.map((d) => (
+            {dueRows.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <Link href={`/admin/lifecycle?member=${d.id}`} className="font-semibold underline">{d.full_name ?? "No name yet"}</Link>
                 <span className="flex items-center gap-2 text-ink/70">

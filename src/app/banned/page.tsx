@@ -5,6 +5,7 @@ import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import BannedSignOut from "./BannedSignOut";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Account unavailable: BMSCE Alumni Network",
@@ -20,10 +21,9 @@ export default async function BannedPage() {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) redirect("/");
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("banned_at, banned_reason")
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select("banned_at, banned_reason")
     .maybeSingle();
   if (!profile?.banned_at) redirect("/");
 

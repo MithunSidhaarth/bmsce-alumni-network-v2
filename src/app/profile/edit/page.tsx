@@ -8,7 +8,8 @@ import OnboardingForm from "@/app/onboarding/OnboardingForm";
 import ProfileSettings from "@/components/v2/ProfileSettings";
 import DigestToggle from "@/components/v2/DigestToggle";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile, EducationEntry } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile, type EducationEntry } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Edit profile: BMSCE Alumni Network",
@@ -24,10 +25,9 @@ export default async function EditProfilePage() {
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   const { data: contact } = await supabase
@@ -86,6 +86,7 @@ export default async function EditProfilePage() {
                 usn={profile.usn ?? null}
                 degree={profile.degree ?? null}
                 isStudent={profile.user_type === "student"}
+                identityLocked={profile.onboarded && profile.verification_status === "verified" && profile.role !== "admin"}
               />
             )}
             <DigestToggle initialOn={digestOn === true} />

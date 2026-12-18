@@ -51,24 +51,23 @@ async function setStatus(
 
 export async function approveMember(id: string) {
   await setStatus(id, "verified", null);
-  await deleteProofs(id);
+  // Approval deletes the document ROWS in the database (migration 0056
+  // trigger), which queues their file paths. Remove the files here.
+  await drainProofPurge();
 }
 
-// Proof documents (ID cards, fee receipts) are only needed until a member is
-// approved, so they are deleted then. Best effort: the approval stands even if
-// storage is briefly unavailable, and the files stay private either way.
-async function deleteProofs(memberId: string) {
+// ID documents are deleted on approval, and after 30 days otherwise (a daily
+// database job). Supabase blocks direct SQL deletes on storage.objects, so the
+// database queues the file paths and we remove them with the Storage API.
+// Best effort: a queued path that is not removed now is retried next time.
+async function drainProofPurge() {
   const supabase = await createClient();
-  const { data: docs } = await supabase
-    .from("verification_documents")
-    .select("id, path")
-    .eq("member_id", memberId);
-  if (!docs?.length) return;
-  const { error } = await supabase.storage
-    .from("verification-proofs")
-    .remove(docs.map((d) => d.path as string));
+  const { data: paths } = await supabase.rpc("proof_purge_claim", { p_limit: 200 });
+  const list = (paths ?? []) as string[];
+  if (!list.length) return;
+  const { error } = await supabase.storage.from("verification-proofs").remove(list);
   if (error) return;
-  await supabase.from("verification_documents").delete().eq("member_id", memberId);
+  await supabase.rpc("proof_purge_done", { p_paths: list });
 }
 
 export async function rejectMember(id: string, reason: string) {
