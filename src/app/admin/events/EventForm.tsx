@@ -13,15 +13,28 @@ const FIELD =
 const LABEL =
   "font-sans text-xs font-medium uppercase tracking-[0.16em] text-ink/70";
 
-// ISO -> value for <input type="datetime-local"> in the viewer's local time.
+// Event times are India Standard Time (UTC+05:30, no daylight saving) no
+// matter where the admin's browser is, matching how they're displayed.
+const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+
+// ISO -> value for <input type="datetime-local">, as IST wall-clock time.
 function toLocalInput(iso: string | null): string {
   if (!iso) return "";
-  const d = new Date(iso);
-  if (isNaN(d.getTime())) return "";
+  const t = new Date(iso).getTime();
+  if (isNaN(t)) return "";
+  const d = new Date(t + IST_OFFSET_MS);
   const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(
+    d.getUTCHours()
+  )}:${pad(d.getUTCMinutes())}`;
+}
+
+// datetime-local value ("YYYY-MM-DDTHH:mm[:ss]") read as IST -> ISO (UTC).
+function istInputToIso(value: string): string {
+  const m = value.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(:\d{2}(?:\.\d+)?)?$/);
+  if (!m) return "";
+  const d = new Date(`${m[1]}T${m[2]}${m[3] ?? ":00"}+05:30`);
+  return isNaN(d.getTime()) ? "" : d.toISOString();
 }
 
 export default function EventForm({ event }: { event?: EventRow }) {
@@ -64,8 +77,8 @@ export default function EventForm({ event }: { event?: EventRow }) {
     const input = {
       title,
       description,
-      // datetime-local has no timezone; interpret as local and store as ISO.
-      eventDate: date ? new Date(date).toISOString() : "",
+      // datetime-local has no timezone; it is entered in IST.
+      eventDate: date ? istInputToIso(date) : "",
       location,
       country,
       state: stateField,
@@ -87,9 +100,8 @@ export default function EventForm({ event }: { event?: EventRow }) {
     });
   };
 
-  const previewDate = date
-    ? dateTime(new Date(date).toISOString())
-    : "Date and time";
+  const previewIso = date ? istInputToIso(date) : "";
+  const previewDate = previewIso ? dateTime(previewIso) : "Date and time";
 
   return (
     <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_320px]">
@@ -108,7 +120,7 @@ export default function EventForm({ event }: { event?: EventRow }) {
             />
           </Field>
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-            <Field label="Date and time" required>
+            <Field label="Date and time (IST)" required>
               <input
                 className={FIELD}
                 type="datetime-local"

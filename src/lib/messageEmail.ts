@@ -21,6 +21,31 @@ type Claimed = {
 const esc = (s: string) =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+// A display name is member-controlled. Strip control characters (CR/LF could
+// otherwise be abused wherever the subject is turned into a header), collapse
+// whitespace and cap the length.
+const cleanName = (name: string | null | undefined, max = 60) => {
+  // eslint-disable-next-line no-control-regex
+  const s = (name ?? "").replace(/[\u0000-\u001F\u007F-\u009F\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+  return (s.length > max ? `${s.slice(0, max - 1).trimEnd()}\u2026` : s) || "A member";
+};
+
+// Only load avatars from our own Supabase Storage public bucket: an arbitrary
+// https URL would let a member track who opens the email (and from where).
+function safeAvatar(url: string | null): string | null {
+  if (!url) return null;
+  try {
+    const u = new URL(url);
+    const storage = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://invalid.supabase.co");
+    if (u.protocol !== "https:" || u.username || u.password) return null;
+    if (u.host !== storage.host) return null;
+    if (!u.pathname.startsWith("/storage/v1/object/public/")) return null;
+    return u.toString();
+  } catch {
+    return null;
+  }
+}
+
 const firstName = (name: string | null) => (name ?? "").trim().split(/\s+/)[0] || "there";
 
 export function renderMessageEmail(m: Claimed) {
@@ -28,10 +53,12 @@ export function renderMessageEmail(m: Claimed) {
   const open = `${base}/messages/${m.thread_id}`;
   const unsubscribe = `${base}/unsubscribe/messages?token=${m.unsubscribe_token}`;
   const more = m.unread > 1 ? `${m.unread} new messages` : "a new message";
-  const subject = `${m.sender_name} sent you a message`;
-  const initial = esc((m.sender_name.trim()[0] ?? "A").toUpperCase());
-  const avatar = m.sender_photo && /^https:\/\//.test(m.sender_photo)
-    ? `<img src="${esc(m.sender_photo)}" alt="" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:999px;border:0;object-fit:cover;">`
+  const sender = cleanName(m.sender_name);
+  const subject = `${sender} sent you a message`;
+  const initial = esc((sender[0] ?? "A").toUpperCase());
+  const photo = safeAvatar(m.sender_photo);
+  const avatar = photo
+    ? `<img src="${esc(photo)}" alt="" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:999px;border:0;object-fit:cover;">`
     : `<div style="width:48px;height:48px;border-radius:999px;background:#016ed2;color:#ffffff;font:bold 20px/48px Helvetica,Arial,sans-serif;text-align:center;">${initial}</div>`;
   const preview = (m.preview ?? "").trim();
 
@@ -52,7 +79,7 @@ export function renderMessageEmail(m: Claimed) {
           <table role="presentation" cellpadding="0" cellspacing="0"><tr>
             <td valign="top" style="padding-right:14px;">${avatar}</td>
             <td valign="top">
-              <div style="font:bold 16px/1.3 Helvetica,Arial,sans-serif;color:#212529;">${esc(m.sender_name)}</div>
+              <div style="font:bold 16px/1.3 Helvetica,Arial,sans-serif;color:#212529;">${esc(sender)}</div>
               ${preview ? `<div style="margin-top:6px;font:400 15px/1.55 Helvetica,Arial,sans-serif;color:#50555b;white-space:pre-line;">${esc(preview)}</div>` : ""}
             </td>
           </tr></table>
@@ -72,7 +99,7 @@ export function renderMessageEmail(m: Claimed) {
   const text = [
     `Hi ${firstName(m.recipient_name)}, you have ${more} on the BMSCE Alumni Network.`,
     "",
-    `${m.sender_name}:`,
+    `${sender}:`,
     preview,
     "",
     `Reply: ${open}`,
