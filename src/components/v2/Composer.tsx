@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { resizeImage, MEDIUM_MAX_DIMENSION, MEDIUM_QUALITY } from "@/lib/resizeImage";
@@ -11,6 +11,7 @@ import Avatar from "./Avatar";
 import Icon from "./Icon";
 import MentionTextarea, { mentionsIn } from "./MentionTextarea";
 import { said } from "@/lib/fail";
+import { friendlyMessage } from "@/lib/dbError";
 
 const PROMPTS: Record<PostKind, string> = {
   post: "What is happening in your corner of the Network?",
@@ -59,6 +60,28 @@ export default function Composer({
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Open the photo picker once the form is on screen.
+  const [wantPhoto, setWantPhoto] = useState(false);
+
+  // Starter prompts elsewhere on the page (an empty feed) fill the composer:
+  // window.dispatchEvent(new CustomEvent("composer:prefill", { detail: { kind, body, photo } })).
+  useEffect(() => {
+    const onPrefill = (e: Event) => {
+      const d = (e as CustomEvent<{ kind?: PostKind; body?: string; photo?: boolean }>).detail ?? {};
+      if (d.kind && kinds.includes(d.kind)) setKind(d.kind);
+      if (typeof d.body === "string") setBody(d.body);
+      setOpen(true);
+      if (d.photo) setWantPhoto(true);
+    };
+    window.addEventListener("composer:prefill", onPrefill);
+    return () => window.removeEventListener("composer:prefill", onPrefill);
+  }, [kinds]);
+
+  useEffect(() => {
+    if (!open || !wantPhoto) return;
+    setWantPhoto(false);
+    fileRef.current?.click();
+  }, [open, wantPhoto]);
 
   if (disabledReason) {
     return (
@@ -90,7 +113,7 @@ export default function Composer({
       }
       setPhotos((p) => [...p, ...next]);
     } catch (e) {
-      setError(said(e) ?? "That photo could not be uploaded.");
+      setError(friendlyMessage(said(e), "That photo could not be uploaded. Try a different one."));
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -121,7 +144,7 @@ export default function Composer({
         setOpen(false);
         router.refresh();
       } catch (e) {
-        setError(said(e) ?? "Could not publish that.");
+        setError(friendlyMessage(said(e), "Could not publish that. Try again in a moment."));
       }
     });
   };
@@ -142,9 +165,10 @@ export default function Composer({
           onClick={() => {
             setKind(kinds.includes("memory") ? "memory" : defaultKind);
             setOpen(true);
+            setWantPhoto(true);
           }}
           aria-label="Share a photo"
-          className="hidden h-11 w-11 items-center justify-center rounded-full border border-ink/15 text-ink/70 hover:border-ink hover:text-ink sm:flex"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-ink/15 text-ink/70 hover:border-ink hover:text-ink"
         >
           <Icon name="image" />
         </button>
@@ -253,7 +277,7 @@ export default function Composer({
               </div>
             ))}
           </div>
-          <div className="mt-2 flex items-center gap-3 text-xs">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             {poll.length < 4 && (
               <button type="button" onClick={() => setPoll((all) => [...(all ?? []), ""])} className="font-semibold text-forest underline">
                 Add an option
@@ -323,7 +347,7 @@ export default function Composer({
         <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm" disabled={pending}>
           Cancel
         </button>
-        <button type="button" onClick={submit} disabled={pending || uploading || !body.trim()} className="btn btn-sm">
+        <button type="button" onClick={submit} disabled={pending || uploading || !body.trim() || (kind === "discussion" && !title.trim())} className="btn btn-sm">
           {pending ? "Posting" : chapterName ? `Post to ${chapterName}` : "Post"}
         </button>
       </div>

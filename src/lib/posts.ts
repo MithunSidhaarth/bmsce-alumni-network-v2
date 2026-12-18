@@ -108,3 +108,22 @@ export async function myReactions(
     .in("post_id", postIds);
   return Object.fromEntries((data ?? []).map((r) => [r.post_id as string, r.kind as ReactionKind]));
 }
+
+/** Members the signed-in member has blocked: their posts and replies are not shown. */
+export async function blockedIds(supabase: SupabaseClient, userId: string): Promise<Set<string>> {
+  const { data } = await supabase.from("user_blocks").select("blocked_id").eq("blocker_id", userId);
+  return new Set((data ?? []).map((r) => r.blocked_id as string));
+}
+
+/**
+ * When each ask or offer among `posts` was marked answered or filled. Read on
+ * its own, so a database without the column yet (before migration 0060)
+ * simply shows every ask as open.
+ */
+export async function resolvedMap(supabase: SupabaseClient, posts: Pick<Post, "id" | "kind">[]): Promise<Record<string, string>> {
+  const ids = posts.filter((p) => p.kind === "ask" || p.kind === "offer").map((p) => p.id);
+  if (ids.length === 0) return {};
+  const { data, error } = await supabase.from("posts").select("id, resolved_at").in("id", ids).not("resolved_at", "is", null);
+  if (error) return {};
+  return Object.fromEntries((data ?? []).map((r) => [r.id as string, r.resolved_at as string]));
+}
