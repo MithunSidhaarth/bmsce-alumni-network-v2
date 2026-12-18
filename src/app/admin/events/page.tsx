@@ -122,6 +122,12 @@ export default async function AdminEventsPage() {
                           QR &amp; poster
                         </Link>
                         <Link
+                          href={`/admin/events/${ev.id}/venue`}
+                          className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood"
+                        >
+                          Venue screen
+                        </Link>
+                        <Link
                           href={`/admin/events/${ev.id}/attendance`}
                           className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood"
                         >

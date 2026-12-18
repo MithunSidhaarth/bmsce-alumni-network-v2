@@ -1,3 +1,5 @@
+import { safeUrl } from "@/lib/url";
+
 // Event check-in (migration 0052). Shared by the event page, its client
 // panel, the /alumni-day redirect and the admin attendance view.
 
@@ -163,3 +165,55 @@ export function friendlyError(e: unknown, fallback = "That did not go through. P
   return fallback;
 }
 
+
+/** How a check-in was made: the venue code, the admin desk, or self-reported. */
+export function sourceLabel(source: string | null | undefined): "Venue" | "Desk" | "Self" {
+  if (source === "venue") return "Venue";
+  if (source === "staff") return "Desk";
+  return "Self";
+}
+
+/** Check-ins per graduation year, biggest batch first ("No year" last). */
+export function batchSummary(rows: { graduation_year: number | null }[]): { year: number | null; count: number }[] {
+  const by = new Map<number | null, number>();
+  for (const r of rows) by.set(r.graduation_year ?? null, (by.get(r.graduation_year ?? null) ?? 0) + 1);
+  return Array.from(by, ([year, count]) => ({ year, count })).sort((a, b) =>
+    a.year === null ? 1 : b.year === null ? -1 : b.count - a.count || b.year - a.year
+  );
+}
+
+/**
+ * When an event is over: its end time, else when attendance closes, else
+ * three hours after it starts.
+ */
+export function eventEndMs(eventDate: string, endsAt?: string | null, closesAt?: string | null): number {
+  const pick = [endsAt, closesAt].map((v) => (v ? new Date(v).getTime() : NaN)).find((n) => !isNaN(n));
+  if (pick !== undefined) return pick;
+  return new Date(eventDate).getTime() + 3 * 3600 * 1000;
+}
+
+export type EventPhase = "upcoming" | "live" | "past";
+
+export function eventPhase(eventDate: string, endsAt?: string | null, closesAt?: string | null, now = Date.now()): EventPhase {
+  const start = new Date(eventDate).getTime();
+  if (isNaN(start)) return "upcoming";
+  if (now >= eventEndMs(eventDate, endsAt, closesAt)) return "past";
+  return now >= start ? "live" : "upcoming";
+}
+
+/** True for an online event ("Online", "Zoom", "Google Meet", …). */
+export function isOnlineLocation(location: string | null | undefined): boolean {
+  return /\b(online|virtual|zoom|google meet|meet\.google|teams|webinar|livestream|live stream|youtube)\b/i.test(location ?? "");
+}
+
+/**
+ * A cover picture safe to show: an absolute http(s) URL, or a file on this
+ * site ("/events/…"). Our own domain becomes a path, so previews load their
+ * own copy.
+ */
+export function coverSrc(raw: string | null | undefined): string | null {
+  const t = (raw ?? "").trim();
+  if (!t) return null;
+  if (/^\/[^/\\]/.test(t)) return t;
+  return safeUrl(t)?.replace(/^https:\/\/(www\.)?bmscealumni\.org(?=\/)/, "") ?? null;
+}
