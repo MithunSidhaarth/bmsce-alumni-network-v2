@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, type PointerEvent } from "react";
+import { useRef, type PointerEvent } from "react";
 import Link from "next/link";
-import { gsap } from "@/lib/gsap";
 import { motionOK } from "@/lib/motion";
+import { useLazyGsap, type GsapKit } from "@/lib/useLazyGsap";
 import { pic } from "@/lib/pic";
 import Icon from "../Icon";
 
@@ -30,10 +30,14 @@ const FROM = [
 export default function WallTeaser({ photos }: { photos: TeaserPhoto[] }) {
   const root = useRef<HTMLElement | null>(null);
 
-  useEffect(() => {
-    if (!motionOK() || !root.current) return;
+  // GSAP, once it has loaded, for the pointer tilt below.
+  const kit = useRef<GsapKit | null>(null);
+
+  useLazyGsap(root, (loaded, el) => {
+    kit.current = loaded;
+    const { gsap } = loaded;
     const ctx = gsap.context(() => {
-      gsap.fromTo(".wt-word", { yPercent: 110 }, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power4.out", scrollTrigger: { trigger: root.current, start: "top 70%", once: true } });
+      gsap.fromTo(".wt-word", { yPercent: 110 }, { yPercent: 0, duration: 0.9, stagger: 0.12, ease: "power4.out", scrollTrigger: { trigger: el, start: "top 70%", once: true } });
       const prints = gsap.utils.toArray<HTMLElement>(".wt-print");
       const tl = gsap.timeline({ scrollTrigger: { trigger: ".wt-board", start: "top 88%", end: "top 28%", scrub: 0.8 } });
       prints.forEach((el, i) => {
@@ -41,19 +45,22 @@ export default function WallTeaser({ photos }: { photos: TeaserPhoto[] }) {
         tl.fromTo(el, { x: f.x, y: f.y, rotation: f.r, scale: 1.25, autoAlpha: 0 }, { x: 0, y: 0, rotation: 0, scale: 1, autoAlpha: 1, ease: "power3.out", duration: 1 }, i * 0.12);
         tl.fromTo(el.querySelector(".pin"), { scale: 0, y: -14 }, { scale: 1, y: 0, ease: "back.out(4)", duration: 0.35 }, i * 0.12 + 0.85);
       });
-    }, root);
+    }, el);
     return () => ctx.revert();
-  }, []);
+  });
 
   // A print tips toward the pointer, as if lifted by one corner.
   const tip = (e: PointerEvent<HTMLAnchorElement>) => {
-    if (e.pointerType !== "mouse" || !motionOK()) return;
+    const gsap = kit.current?.gsap;
+    if (e.pointerType !== "mouse" || !motionOK() || !gsap) return;
     const box = e.currentTarget.getBoundingClientRect();
     const x = (e.clientX - box.left) / box.width - 0.5;
     const y = (e.clientY - box.top) / box.height - 0.5;
     gsap.to(e.currentTarget, { rotateY: x * 16, rotateX: -y * 16, scale: 1.04, duration: 0.3, ease: "power2.out", transformPerspective: 700 });
   };
   const settle = (e: PointerEvent<HTMLAnchorElement>) => {
+    const gsap = kit.current?.gsap;
+    if (!gsap) return;
     gsap.to(e.currentTarget, { rotateY: 0, rotateX: 0, scale: 1, duration: 0.6, ease: "elastic.out(1, 0.6)" });
   };
 

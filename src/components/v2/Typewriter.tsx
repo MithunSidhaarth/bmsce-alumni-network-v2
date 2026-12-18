@@ -54,7 +54,11 @@ export function useTypewriter(
   return text;
 }
 
-/** A rotating word with a glowing caret. Screen readers hear the first word. */
+/**
+ * A rotating word with a glowing caret. Screen readers, search engines and
+ * copy-paste get the first word once, as real text; the typing word is drawn
+ * by CSS from data-text (v2.css, .tw-text), so it is never read twice.
+ */
 export function Typewriter({
   words,
   className = "",
@@ -68,7 +72,7 @@ export function Typewriter({
   return (
     <span className={`tw ${className}`}>
       <span className="sr-only">{words[0]}</span>
-      <span aria-hidden="true">{text || "​"}</span>
+      <span aria-hidden="true" className="tw-text" data-text={text || "\u200b"} />
       <span aria-hidden="true" className={`tw-caret ${caretClassName}`} />
     </span>
   );

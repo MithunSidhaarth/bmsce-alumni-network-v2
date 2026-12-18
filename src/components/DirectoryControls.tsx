@@ -197,7 +197,7 @@ export default function DirectoryControls({
                   { resetPage: true }
                 );
               }}
-              className="group shrink-0 self-start font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood lg:self-center"
+              className="group shrink-0 self-start font-sans text-sm font-medium text-oxblood lg:self-center"
             >
               <span className="border-b border-gold pb-1 transition-colors group-hover:border-oxblood">
                 Clear filters
@@ -269,18 +269,18 @@ export function Pagination({
         type="button"
         onClick={() => go(page - 1)}
         disabled={page <= 1}
-        className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-sm font-medium text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:cursor-not-allowed disabled:opacity-40"
       >
         Previous
       </button>
-      <span className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ink/70">
+      <span className="font-sans text-sm font-medium text-ink/70">
         Page {page} of {totalPages}
       </span>
       <button
         type="button"
         onClick={() => go(page + 1)}
         disabled={page >= totalPages}
-        className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:cursor-not-allowed disabled:opacity-40"
+        className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-sm font-medium text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:cursor-not-allowed disabled:opacity-40"
       >
         Next
       </button>

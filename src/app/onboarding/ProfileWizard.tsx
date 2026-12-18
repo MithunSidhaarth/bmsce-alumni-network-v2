@@ -209,7 +209,7 @@ export default function ProfileWizard({
     }
     if (key === "bmsce") {
       const y = Number(gradYear);
-      if (!gradYear) e.gradYear = "Pick your year.";
+      if (!gradYear) e.gradYear = "Type your year, for example 1998.";
       else if (y < 1946 || y > thisYear + 6) e.gradYear = "Pick a year between 1946 and " + (thisYear + 6) + ".";
       if (!degree) e.degree = "Pick your degree.";
       if (!branch) e.branch = "Pick your branch.";
@@ -443,7 +443,7 @@ export default function ProfileWizard({
               {saving === "skip" ? "Skipping…" : "Skip for now"}
             </button>
           </div>
-          <p className="mt-3 text-xs text-ink/75">Skip and you can finish it any time from your home page.</p>
+          <p className="mt-3 text-sm text-ink/75">Skip and you can finish it any time from your home page.</p>
           {destination !== "/" && (
             <p className="mt-2 text-xs font-semibold text-ink/70">
               Finish or skip, and we&rsquo;ll take you straight back to where you were going.
@@ -532,10 +532,10 @@ export default function ProfileWizard({
                     </button>
                     <div>
                       <p className="text-sm font-semibold">{shownPhoto ? "Looking sharp." : "Add a photo"}</p>
-                      <p className="mt-0.5 text-xs text-ink/75">
+                      <p className="mt-0.5 text-sm text-ink/75">
                         {photoFile ? photoFile.name : shownPhoto && fromProvider ? `From your ${fromProvider} account. Tap to change.` : "JPEG, PNG or WebP, up to 5 MB."}
                       </p>
-                      {errors.photo && <p className="mt-1 text-xs text-pin">{errors.photo}</p>}
+                      {errors.photo && <p className="mt-1 text-sm text-pin">{errors.photo}</p>}
                     </div>
                     <input
                       ref={fileInput}
@@ -622,20 +622,24 @@ export default function ProfileWizard({
                       </div>
                     </fieldset>
                   )}
-                  <Field id="ob-year" label={isStudent ? "Year you will graduate" : "Year of graduation"} required error={errors.gradYear}>
-                    <select
+                  <Field id="ob-year" label={isStudent ? "Year you will graduate" : "Year of graduation"} required error={errors.gradYear} hint="Four digits, for example 1998.">
+                    {/* Typed, not scrolled: a list starting at next decade's
+                        year made older alumni scroll past fifty entries. */}
+                    <input
                       id="ob-year"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{4}"
+                      maxLength={4}
+                      autoComplete="off"
+                      placeholder={isStudent ? `e.g. ${thisYear + 2}` : "e.g. 1998"}
                       className="field ob-field sm:max-w-[14rem]"
                       value={gradYear}
                       disabled={lockedYear}
                       aria-invalid={Boolean(errors.gradYear)}
-                      onChange={(e) => { setGradYear(e.target.value); clear("gradYear"); }}
-                    >
-                      <option value="">Choose a year</option>
-                      {Array.from({ length: thisYear + 6 - 1946 + 1 }, (_, i) => thisYear + 6 - i).map((y) => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
+                      aria-describedby="ob-year-hint"
+                      onChange={(e) => { setGradYear(e.target.value.replace(/\D/g, "").slice(0, 4)); clear("gradYear"); }}
+                    />
                   </Field>
                   <Choices
                     legend="Degree"
@@ -783,7 +787,7 @@ export default function ProfileWizard({
                         onChange={(e) => { setHeardOther(e.target.value); clear("heardOther"); }}
                         placeholder="Please specify"
                       />
-                      {errors.heardOther && <p className="mt-1.5 text-xs text-pin">{errors.heardOther}</p>}
+                      {errors.heardOther && <p className="mt-1.5 text-sm text-pin">{errors.heardOther}</p>}
                     </Reveal>
                   </div>
                 </>
@@ -813,7 +817,7 @@ export default function ProfileWizard({
                       label="LinkedIn"
                     />
                   </Row>
-                  <p className="py-4 text-xs leading-relaxed text-ink/75">
+                  <p className="py-4 text-sm leading-relaxed text-ink/75">
                     Your email addresses are never shown. Your name, photo, year and branch are always visible to verified members.
                   </p>
                 </div>
@@ -883,7 +887,8 @@ function Field({ id, label, required, hint, error, tag, children }: { id: string
       </label>
       {children}
       <p
-        className={`mt-1.5 text-xs transition-colors duration-200 ${error ? "text-pin" : "text-ink/75"}`}
+        id={`${id}-hint`}
+        className={`mt-1.5 text-sm transition-colors duration-200 ${error ? "text-pin" : "text-ink/75"}`}
         role={error ? "alert" : undefined}
       >
         {error ?? hint ?? ""}
@@ -963,7 +968,7 @@ function Choices({
           </label>
         ))}
       </div>
-      {error && <p role="alert" className="mt-1.5 text-xs text-pin">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-sm text-pin">{error}</p>}
     </fieldset>
   );
 }

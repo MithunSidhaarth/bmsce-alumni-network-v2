@@ -30,7 +30,7 @@ export default function NetworkPulse() {
           {text}
           <span className="tw-caret" />
         </span>
-        <kbd className="hidden rounded-md border border-white/20 px-1.5 py-0.5 font-sans text-[0.6875rem] text-white/70 xl:inline">⌘K</kbd>
+        <kbd className="hidden rounded-md border border-white/20 px-1.5 py-0.5 font-sans text-xs text-white/70 xl:inline">⌘K</kbd>
       </div>
       <div className="mt-4 flex min-h-[2.25rem] flex-wrap gap-2" aria-hidden="true">
         {chips.map((c, i) => (

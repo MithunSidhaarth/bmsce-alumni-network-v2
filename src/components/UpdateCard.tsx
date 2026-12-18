@@ -47,7 +47,7 @@ export default function UpdateCard({ u }: { u: CampusUpdate }) {
             href={link}
             target="_blank"
             rel="noreferrer"
-            className="mt-auto pt-5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
+            className="mt-auto pt-5 font-sans text-sm font-medium text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
           >
             Read more →
           </a>

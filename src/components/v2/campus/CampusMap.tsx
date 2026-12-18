@@ -57,7 +57,7 @@ const BLOCKS: Block[] = [
   { id: "arch", name: "BMS College\nof\nArchitecture", x: 540, y: 132, w: 100, h: 188, up: 36, floors: 4 },
   { id: "pg", name: "PG Block", x: 392, y: 402, w: 150, h: 68, up: 38, floors: 4, more: [{ x: 372, y: 488, w: 172, h: 66 }, { x: 438, y: 466, w: 62, h: 26 }], go: { href: "/blog", label: "Blog & Insights" }, lx: 467, ly: 420 },
   { id: "admin", name: "Administration Block", x: 548, y: 538, w: 56, h: 42, up: 22, floors: 2, go: { href: "/noticeboard", label: "The Wall" }, lx: 640, ly: 512 },
-  { id: "pj", name: "PJ Block", x: 368, y: 612, w: 112, h: 138, up: 60, floors: 7, look: "brick", go: { href: "/profile", label: "Your ID card" }, ly: 642 },
+  { id: "pj", name: "PJ Block", x: 368, y: 612, w: 112, h: 138, up: 60, floors: 7, look: "brick", go: { href: "/profile", label: "Your profile card" }, ly: 642 },
   { id: "stadium", name: "Indoor Stadium", x: 527, y: 627, w: 70, h: 108, up: 26, look: "hall", go: { href: "/events", label: "Events" }, lx: 604, ly: 600 },
   { id: "annex", name: "", x: 182, y: 427, w: 62, h: 92, up: 22, floors: 2 },
   { id: "physics", name: "Physics Lab\nsection", x: 146, y: 562, w: 112, h: 148, up: 26, floors: 3, tilt: -4 },

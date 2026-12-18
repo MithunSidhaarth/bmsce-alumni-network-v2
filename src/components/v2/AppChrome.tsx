@@ -23,7 +23,9 @@ const ITEMS: Item[] = [
   { label: "Home", href: "/", icon: "home", match: ["/"] },
   { label: "Alumni Network", short: "Network", href: "/directory", icon: "people", match: ["/directory"] },
   { label: "Messages", href: "/messages", icon: "mail", match: ["/messages"] },
-  { label: "Events", href: "/events", icon: "calendar", match: ["/events", "/gallery"] },
+  { label: "Chapters", href: "/chapters", icon: "globe", match: ["/chapters"] },
+  { label: "Events", href: "/events", icon: "calendar", match: ["/events", "/alumni-day", "/e/"] },
+  { label: "Gallery", href: "/gallery", icon: "image", match: ["/gallery"] },
   { label: "Blog & Insights", short: "Blog", href: "/blog", icon: "book", match: ["/blog"] },
   { label: "Profile", href: "/profile", icon: "user", match: ["/profile"] },
 ];
@@ -208,15 +210,15 @@ export default function AppChrome({ me }: { me: Me }) {
             <Link
               href="/noticeboard"
               aria-current={onWall ? "page" : undefined}
-              title="The Wall"
-              className={`keep-day relative flex h-12 items-center gap-3 rounded-lg border-[1.5px] border-ink px-3 font-display text-[0.95rem] font-bold transition-transform hover:-translate-y-0.5 ${
+              title="The Wall: photos and notices"
+              className={`keep-day relative flex min-h-12 items-center gap-3 rounded-lg border-[1.5px] py-1.5 border-ink px-3 font-display text-[0.95rem] font-bold transition-transform hover:-translate-y-0.5 ${
                 onWall ? "bg-brand-ink text-white" : "bg-red text-white"
               }`}
             >
               <Icon name="pin" />
-              <span className="hidden rail:block">The Wall</span>
-              <span className="hand ml-auto hidden text-[1.05rem] rail:block" aria-hidden="true">
-                look!
+              <span className="hidden flex-col leading-tight rail:flex">
+                The Wall
+                <span className="font-sans text-sm font-medium">photos &amp; notices</span>
               </span>
             </Link>
           </li>
@@ -287,14 +289,14 @@ export default function AppChrome({ me }: { me: Me }) {
         </form>
 
         <div className="ml-auto flex items-center gap-1">
-          <Link href="/search" aria-label="Search people and posts" className="flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink md:hidden">
+          <Link href="/search" aria-label="Search people and posts" className="flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink md:hidden">
             <Icon name="search" />
           </Link>
-          <ThemeToggle className="flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink" />
+          <ThemeToggle className="flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink" />
           <Link
             href="/notifications"
             aria-label={`Notifications${unreadNotes ? `, ${unreadNotes} unread` : ""}`}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
           >
             <Icon name="bell" />
             <Badge n={unreadNotes} className="absolute right-0.5 top-0.5" />
@@ -319,7 +321,7 @@ export default function AppChrome({ me }: { me: Me }) {
                 <div className="border-b border-ink/10 px-3 pb-2.5 pt-2">
                   <p className="truncate text-sm font-semibold">{me.full_name ?? "Member"}</p>
                   <p className="label-mono mt-1 text-ink/70">
-                    {me.user_type === "student" ? "Student" : "Alum"}
+                    {me.user_type === "student" ? "Student" : "Alumni"}
                     {me.verification_status !== "verified" && " · pending review"}
                   </p>
                 </div>
@@ -327,8 +329,9 @@ export default function AppChrome({ me }: { me: Me }) {
                   [
                     ["Your profile", "/profile", "user"],
                     ["Settings and privacy", "/profile/edit", "settings"],
-                    ["Chapters", "/chapters", "map"],
+                    ["Chapters", "/chapters", "globe"],
                     ["Events", "/events", "calendar"],
+                    ["Gallery", "/gallery", "image"],
                     ["Campus map", "/campus", "map"],
                     ["Blog & Insights", "/blog", "book"],
                   ] as [string, string, IconName][]

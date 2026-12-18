@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import Link from "next/link";
-import { gsap } from "@/lib/gsap";
-import { motionOK } from "@/lib/motion";
+import { useLazyGsap } from "@/lib/useLazyGsap";
 import Icon from "../Icon";
 import { useSiteFlags } from "@/components/SiteFlags";
 
@@ -83,8 +82,7 @@ function BlogSpecimen() {
 export default function InsideStack({ chapters, countries, postcards }: { chapters: number; countries: number; postcards: Postcard[] }) {
   const root = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!motionOK() || !root.current) return;
+  useLazyGsap(root, ({ gsap }, el) => {
     const ctx = gsap.context(() => {
       const cards = gsap.utils.toArray<HTMLElement>(".stack-card");
       cards.forEach((card, i) => {
@@ -97,9 +95,9 @@ export default function InsideStack({ chapters, countries, postcards }: { chapte
           scrollTrigger: { trigger: next, start: "top bottom", end: "top 20%", scrub: true },
         });
       });
-    }, root);
+    }, el);
     return () => ctx.revert();
-  }, []);
+  });
 
   const { blogEnabled } = useSiteFlags();
   const allSheets = [
