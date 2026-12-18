@@ -9,8 +9,10 @@ import { COUNTRIES } from "@/lib/constants";
 import { isAllowedPhotoUrl } from "@/lib/url";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { safeNextPath } from "@/lib/nav";
-import { getVerificationState, verifyPath } from "@/lib/verification";
+import { getVerificationState, isCheckinDestination, verifyPath } from "@/lib/verification";
 import { profileRows } from "@/lib/profileRows";
+import QuickProfile from "./QuickProfile";
+import { checkinEventTitle } from "@/lib/eventRedirect";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -19,9 +21,9 @@ export const metadata: Metadata = {
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ as?: string; next?: string }>;
+  searchParams: Promise<{ as?: string; next?: string; full?: string }>;
 }) {
-  const { as, next: nextParam } = await searchParams;
+  const { as, next: nextParam, full } = await searchParams;
   // Where the member was going before onboarding (e.g. an event's check-in).
   // Re-validated here and kept through every step of the wizard.
   const safe = safeNextPath(nextParam);
@@ -50,7 +52,37 @@ export default async function OnboardingPage({
   // Finished profiles go on (through the verification step if it is still
   // required); skipped ones can come back and finish.
   if (profile?.onboarded && profile.profile_completed_at) {
-    redirect(!verification.done && verification.required ? verifyPath(next) : next);
+    redirect(!verification.done && verification.required && !isCheckinDestination(next) ? verifyPath(next) : next);
+  }
+
+  // Signing up at the gate to check in: only name, year and branch now.
+  if (!profile?.onboarded && full !== "1" && isCheckinDestination(next)) {
+    const pre = prefillFrom(user);
+    const fullParams = new URLSearchParams({ full: "1", next });
+    if (requestedType) fullParams.set("as", requestedType);
+    return (
+      <>
+        <Nav />
+        <main>
+          <section id="top">
+            <div className="mx-auto max-w-[1080px] px-5 pb-24 pt-12 md:px-8 md:pt-20">
+              <QuickProfile
+                userId={user.id}
+                initialName={profile?.full_name ?? pre.name ?? ""}
+                initialYear={profile?.graduation_year ?? null}
+                initialBranch={profile?.branch ?? null}
+                photo={profile?.photo_url ?? pre.photo}
+                requestedUserType={requestedType}
+                next={next}
+                eventTitle={await checkinEventTitle(next)}
+                fullHref={`/onboarding?${fullParams.toString()}`}
+              />
+            </div>
+          </section>
+        </main>
+        <Footer />
+      </>
+    );
   }
 
   const { data: contact } = await supabase
@@ -73,7 +105,7 @@ export default async function OnboardingPage({
               prefill={prefillFrom(user)}
               requestedUserType={requestedType}
               next={next}
-              verifyNext={!verification.done}
+              verifyNext={!verification.done && !isCheckinDestination(next)}
             />
           </div>
         </section>

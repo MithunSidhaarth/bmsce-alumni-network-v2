@@ -11,6 +11,7 @@ import { createClient } from "@/lib/supabase/server";
 import { safeNextPath, signInError } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
+import { checkinEventTitle } from "@/lib/eventRedirect";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/login" },
@@ -48,7 +49,7 @@ export default async function LoginPage({ searchParams }: Props) {
             For security, the admin console is open only to admins signed in with their Google
             account. Sign out and continue with the Google button to carry on.
           </p>
-          <LoginPanel initialStudent={isStudent} next="/admin" error={false} />
+          <LoginPanel initialStudent={isStudent} next="/admin" error={null} />
         </main>
         <Footer />
       </>
@@ -66,6 +67,8 @@ export default async function LoginPage({ searchParams }: Props) {
         : onboardingPath(null, next)
     );
   }
+
+  const checkinFor = await checkinEventTitle(next);
 
   return (
     <>
@@ -119,7 +122,7 @@ export default async function LoginPage({ searchParams }: Props) {
               </>
             }
           >
-            <LoginPanel initialStudent={isStudent} next={next} error={signInError(error)} />
+            <LoginPanel initialStudent={isStudent} next={next} error={signInError(error)} checkinFor={checkinFor} />
           </AuthSplit>
         </section>
       </main>

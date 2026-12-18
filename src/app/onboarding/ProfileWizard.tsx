@@ -42,7 +42,7 @@ const DEGREE_CHOICES: { value: string; label: string }[] = [
 
 // Short labels on the pills; the stored value is the full department name the
 // rest of the site (ID card, directory filters) already uses.
-const BRANCH_CHOICES: { value: string; label: string }[] = [
+export const BRANCH_CHOICES: { value: string; label: string }[] = [
   { value: "Civil", label: "Civil" },
   { value: "Mechanical", label: "Mechanical" },
   { value: "Electrical & Electronics", label: "EEE" },
