@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { alumLine } from "@/lib/alumniLine";
 
 // Structured data for the public pages. Everything below is built from data
 // the app already has (the chapter rows, the FAQ list, the alumni data file),
@@ -105,7 +106,7 @@ export function faqLd(faqs: { q: string; a: string }[]) {
 }
 
 export function personListLd(
-  people: { name: string; role: string; batch?: string; dept?: string; photo?: string; bio?: string }[]
+  people: { name: string; role: string; batch?: string; dept?: string; photo?: string; bio?: string; passedAway?: string }[]
 ) {
   return {
     "@context": "https://schema.org",
@@ -117,7 +118,8 @@ export function personListLd(
         "@type": "Person",
         name: p.name,
         jobTitle: p.role,
-        ...(p.bio ? { description: p.bio } : p.batch ? { description: `Class of ${p.batch}` } : {}),
+        ...(p.bio ? { description: p.bio } : alumLine(p) ? { description: alumLine(p) } : {}),
+        ...(p.passedAway ? { deathDate: p.passedAway } : {}),
         ...(p.photo ? { image: `${SITE_URL}${p.photo}` } : {}),
         ...(p.dept ? { knowsAbout: p.dept } : {}),
         alumniOf: COLLEGE,

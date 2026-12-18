@@ -2,12 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Icon from "@/components/v2/Icon";
+import { alumLine, passedAwayLine } from "@/lib/alumniLine";
 
 export type CarouselTestimonial = {
   quote: string;
   name: string;
   batch: string | null;
-  dept?: string;
+  dept?: string | null;
+  passedAway?: string;
   tilt: string; // resting angle of the paper, e.g. "1.2deg"
 };
 
@@ -169,10 +171,9 @@ export default function TestimonialCarousel({ items }: { items: CarouselTestimon
                 <figcaption className="mt-auto flex items-end justify-between gap-4 border-t border-dashed border-ink/25 pt-5">
                   <span>
                     <span className="hand block text-[1.8rem] leading-none text-forest md:text-[2rem]">{t.name}</span>
-                    {t.batch && (
-                      <span className="label-mono mt-2 block text-ink/70">
-                        {t.dept ? `${t.dept}, ` : ""}Class of {t.batch}
-                      </span>
+                    {alumLine(t) && <span className="label-mono mt-2 block text-ink/70">{alumLine(t)}</span>}
+                    {passedAwayLine(t.passedAway) && (
+                      <span className="label-mono mt-1 block text-ink/70">{passedAwayLine(t.passedAway)}</span>
                     )}
                   </span>
                   <span className="stamp shrink-0 text-ink/70">Member</span>
