@@ -113,7 +113,9 @@ async function sendOne(d: DigestContent, to: { email: string; token: string }) {
       html,
       text,
       headers: {
-        "List-Unsubscribe": `<${unsubscribe}>`,
+        // RFC 8058 one-click: mail clients POST here. The link in the body
+        // goes to a page that asks for a click first.
+        "List-Unsubscribe": `<${siteUrl()}/api/unsubscribe?token=${encodeURIComponent(to.token)}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     }),
