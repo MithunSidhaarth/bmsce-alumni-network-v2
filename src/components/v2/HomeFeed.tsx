@@ -26,6 +26,7 @@ const FILTERS: { key: string; label: string }[] = [
 ];
 
 const PAGE = 15;
+const WINDOW = 90;
 
 function greeting() {
   const hour = Number(
@@ -51,7 +52,12 @@ export default async function HomeFeed({
   const isAdmin = me.role === "admin";
   const verified = me.verification_status === "verified" || isAdmin;
   const filter = FILTERS.some((f) => f.key === show) ? show : "all";
-  const limit = Math.min(Math.max(count, PAGE), 90);
+  // ?n= grows by PAGE with each "Show older posts". Up to WINDOW posts stay on
+  // the page; past that the window slides back in time so the feed never
+  // dead-ends, while each page stays a bounded size.
+  const wanted = Math.min(Math.max(count, PAGE), 5000);
+  const limit = Math.min(wanted, WINDOW);
+  const offset = wanted - limit;
 
   const { data: memberships } = await supabase
     .from("chapter_members")
@@ -62,7 +68,7 @@ export default async function HomeFeed({
     .map((m) => ({ role: m.role as string, ...(Array.isArray(m.chapter) ? m.chapter[0] : m.chapter) }))
     .filter((c): c is { role: string; id: string; name: string; slug: string } => Boolean(c?.id));
 
-  const query: PostQuery = { scope: "feed", limit: limit + 1 };
+  const query: PostQuery = { scope: "feed", limit: limit + 1, offset };
   if (filter === "chapters") query.chapterIds = myChapters.map((c) => c.id);
   else if (filter === "asks") query.kinds = ["ask", "offer"];
   else if (filter !== "all") query.kind = filter as PostKind;
@@ -229,7 +235,7 @@ export default async function HomeFeed({
               ))}
             </div>
 
-            {visible.length === 0 &&
+            {visible.length === 0 && offset === 0 &&
               (skipFeed ? (
                 <EmptyState
                   title="You have not joined a chapter yet"
@@ -247,15 +253,22 @@ export default async function HomeFeed({
                 />
               ))}
 
-            {hasMore && (
-              <div className="mt-8 text-center">
-                <Link
-                  href={`/?${filter === "all" ? "" : `show=${filter}&`}n=${limit + PAGE}`}
-                  scroll={false}
-                  className="btn btn-ghost"
-                >
-                  Show older posts
-                </Link>
+            {(hasMore || offset > 0) && (
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
+                {hasMore && (
+                  <Link
+                    href={`/?${filter === "all" ? "" : `show=${filter}&`}n=${wanted + PAGE}`}
+                    scroll={false}
+                    className="btn btn-ghost"
+                  >
+                    Show older posts
+                  </Link>
+                )}
+                {offset > 0 && (
+                  <Link href={filter === "all" ? "/" : `/?show=${filter}`} className="btn btn-ghost">
+                    Back to the newest
+                  </Link>
+                )}
               </div>
             )}
           </>
