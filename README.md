@@ -63,7 +63,10 @@ scheduled with `pg_cron` every six hours (one run lands at 00:05 India time)
 and moves a student to alumni once that date has arrived, compared in India
 Standard Time. It runs whether or not the member logs in, changes nothing
 else about the account, writes to `membership_events`, and notifies the
-member. Running it twice does nothing the second time.
+member. Running it twice does nothing the second time. One exception to
+"changes nothing else": a graduate with no graduation *year* gets the year of
+their passing-out date filled in (`private.graduate`), and reversing an
+automatic graduation leaves that year in place.
 
 - No date, or an account on **hold**: never graduated automatically. They are
   listed in **Admin, Student to alumni** for a person to decide.
