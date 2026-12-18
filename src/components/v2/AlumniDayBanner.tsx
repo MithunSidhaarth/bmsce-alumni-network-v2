@@ -12,24 +12,33 @@ export default async function AlumniDayBanner({ supabase }: { supabase: Supabase
   const end = new Date(start.getTime() + 2 * 24 * 3600 * 1000);
   const { data, error } = await supabase
     .from("events")
-    .select("id, title, event_date")
+    .select("id, title, event_date, slug, checkin_enabled")
     .eq("featured", true)
     .gte("event_date", start.toISOString())
     .lt("event_date", end.toISOString())
     .order("event_date", { ascending: true })
     .limit(1)
-    .maybeSingle<{ id: string; title: string; event_date: string }>();
+    .maybeSingle<{ id: string; title: string; event_date: string; slug: string | null; checkin_enabled: boolean | null }>();
   if (error || !data) return null;
 
   const day = new Date(data.event_date).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const isToday = day === today;
+  const checkin = Boolean(data.checkin_enabled && data.slug);
+  const href = checkin ? `/e/${data.slug}?src=banner` : `/events/${data.id}`;
   return (
     <DismissibleBanner
       storageKey={`banner:${data.id}:${today}`}
-      href="/alumni-day?src=banner"
+      href={href}
+      stamp={isToday ? "Today" : "Tomorrow"}
       title={`${data.title} is ${isToday ? "today" : "tomorrow"}`}
-      action={isToday ? "Check in" : "See the plan"}
-      note={isToday ? "On campus? Tap to mark your attendance." : "Scan the QR on campus, or check in here on the day."}
+      action={isToday && checkin ? "Check in" : "See the details"}
+      note={
+        checkin
+          ? isToday
+            ? "There? Tap to mark your attendance."
+            : "Scan the QR at the venue, or check in here on the day."
+          : "Everything you need to know, in one place."
+      }
     />
   );
 }
