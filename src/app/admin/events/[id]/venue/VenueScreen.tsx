@@ -4,8 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
-import { QrImage } from "../../../QrStudio";
-import { setCheckinPin } from "../../../attendanceActions";
+import { QrImage } from "../../QrStudio";
+import { setCheckinPin } from "../../attendanceActions";
 
 type Display = { code: string; step_ends_at: string; valid_until: string; server_now: string; pin_set: boolean };
 
