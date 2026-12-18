@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Icon from "@/components/v2/Icon";
 import { alumLine, passedAwayLine } from "@/lib/alumniLine";
 
@@ -10,223 +10,144 @@ export type CarouselTestimonial = {
   batch: string | null;
   dept?: string | null;
   passedAway?: string;
-  tilt: string; // resting angle of the paper, e.g. "1.2deg"
+  initials: string;
+  tilt: string; // resting angle of the letter, e.g. "0.6deg"
 };
 
+const pad = (n: number) => String(n).padStart(2, "0");
+
 /**
- * Testimonials as taped notes you move through one at a time, with the
- * neighbours peeking in at the sides.
+ * Member testimonials as a small pile of letters, one on top at a time.
  *
- * It is a native scroll-snap row, so touch swipe, trackpads and momentum are
- * the browser's own. On top of that: arrow buttons, dots, click-a-neighbour,
- * mouse drag, and the arrow / Home / End keys when the row has focus.
- * Nothing moves on its own, so there is nothing to pause.
+ * Every letter sits in the same grid cell, so the pile is as tall as the
+ * longest letter and nothing jumps when you change it. Move through them
+ * with the arrow buttons, the initials (one per writer), the left and right
+ * arrow keys while a control has focus, or a sideways swipe on a touch
+ * screen. Nothing moves on its own. Without scripts every letter is listed.
  */
 export default function TestimonialCarousel({ items }: { items: CarouselTestimonial[] }) {
-  const track = useRef<HTMLUListElement | null>(null);
   const [active, setActive] = useState(0);
-  const last = items.length - 1;
+  const n = items.length;
+  const go = (i: number) => setActive(((i % n) + n) % n);
 
-  const slideWidth = () => track.current?.querySelector<HTMLElement>("li[data-slide]")?.offsetWidth ?? 0;
-
-  // With a spacer of (row - slide) / 2 on each side, slide i is centred
-  // exactly when scrollLeft === i * slideWidth.
-  const indexFromScroll = useCallback(() => {
-    const el = track.current;
-    const w = slideWidth();
-    if (!el || !w) return 0;
-    return Math.min(last, Math.max(0, Math.round(el.scrollLeft / w)));
-  }, [last]);
-
-  const goTo = useCallback(
-    (i: number, behavior: ScrollBehavior = "smooth") => {
-      const el = track.current;
-      const w = slideWidth();
-      if (!el || !w) return;
-      const n = Math.min(last, Math.max(0, i));
-      el.scrollTo({ left: n * w, behavior });
-    },
-    [last]
-  );
-
-  // Follow the scroll position, one update per frame.
-  const frame = useRef(0);
-  const onScroll = () => {
-    cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => setActive(indexFromScroll()));
+  // A sideways swipe on a touch screen turns the letter. Vertical movement
+  // still scrolls the page (touch-action: pan-y on the pile).
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const onPointerDown = (e: React.PointerEvent) => {
+    if (e.pointerType === "mouse") return;
+    swipe.current = { x: e.clientX, y: e.clientY };
   };
-
-  // Keep the same note centred when the row is resized or rotated.
-  useEffect(() => {
-    const el = track.current;
-    if (!el) return;
-    let current = 0;
-    const remember = () => {
-      current = indexFromScroll();
-    };
-    el.addEventListener("scroll", remember, { passive: true });
-    const ro = new ResizeObserver(() => goTo(current, "auto"));
-    ro.observe(el);
-    return () => {
-      el.removeEventListener("scroll", remember);
-      ro.disconnect();
-      cancelAnimationFrame(frame.current);
-    };
-  }, [goTo, indexFromScroll]);
+  const onPointerUp = (e: React.PointerEvent) => {
+    const s = swipe.current;
+    swipe.current = null;
+    if (!s) return;
+    const dx = e.clientX - s.x;
+    const dy = e.clientY - s.y;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(dy) * 1.4) go(active + (dx < 0 ? 1 : -1));
+  };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    const next: Record<string, number> = {
-      ArrowRight: active + 1,
-      ArrowLeft: active - 1,
-      Home: 0,
-      End: last,
-    };
-    if (e.key in next) {
+    if (e.key === "ArrowRight") {
       e.preventDefault();
-      goTo(next[e.key]);
+      go(active + 1);
+    } else if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      go(active - 1);
     }
   };
 
-  // Mouse drag. Touch and pen already scroll natively, so only the mouse is
-  // handled here. Dragging only begins after a few pixels of sideways
-  // movement, so selecting a quote or clicking a button still works.
-  const drag = useRef<{ x: number; left: number; from: number; on: boolean } | null>(null);
-  const [dragging, setDragging] = useState(false);
-
-  const onPointerDown = (e: React.PointerEvent<HTMLUListElement>) => {
-    if (e.pointerType !== "mouse" || e.button !== 0) return;
-    drag.current = { x: e.clientX, left: e.currentTarget.scrollLeft, from: active, on: false };
-  };
-  const onPointerMove = (e: React.PointerEvent<HTMLUListElement>) => {
-    const d = drag.current;
-    if (!d) return;
-    const dx = e.clientX - d.x;
-    if (!d.on) {
-      if (Math.abs(dx) < 6) return;
-      d.on = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-      e.currentTarget.style.scrollSnapType = "none";
-      setDragging(true);
-      window.getSelection()?.removeAllRanges();
-    }
-    e.currentTarget.scrollLeft = d.left - dx;
-  };
-  const endDrag = (e: React.PointerEvent<HTMLUListElement>) => {
-    const d = drag.current;
-    drag.current = null;
-    if (!d?.on) return;
-    const el = e.currentTarget;
-    const dx = e.clientX - d.x;
-    // A short flick moves one note; a long drag lands on the nearest.
-    const nearest = indexFromScroll();
-    const target = nearest === d.from && Math.abs(dx) > 40 ? d.from + (dx < 0 ? 1 : -1) : nearest;
-    setDragging(false);
-    el.style.scrollSnapType = "";
-    goTo(target);
-  };
-
-  const status = `Testimonial ${active + 1} of ${items.length}`;
+  const current = items[active];
+  const arrow =
+    "flex h-12 w-12 items-center justify-center rounded-full border border-ink/30 text-ink transition-colors hover:border-ink hover:bg-ink hover:text-ivory";
 
   return (
-    <div role="region" aria-roledescription="carousel" aria-label="Alumni testimonials" className="mt-10 md:mt-14">
-      <ul
-        ref={track}
-        tabIndex={0}
-        aria-label="Testimonials. Use the left and right arrow keys to move between them."
-        onScroll={onScroll}
-        onKeyDown={onKeyDown}
+    <div role="region" aria-roledescription="carousel" aria-label="Letters from members" className="tm min-w-0">
+      <div
+        className="tm-pile relative touch-pan-y"
         onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={endDrag}
-        onPointerCancel={endDrag}
-        className={`no-scrollbar -mx-5 flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain px-0 pb-14 pt-10 [--sw:88%] before:shrink-0 before:basis-[calc((100%-var(--sw))/2)] before:content-[''] after:shrink-0 after:basis-[calc((100%-var(--sw))/2)] after:content-[''] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-tangerine md:-mx-10 md:[--sw:72%] lg:[--sw:56%] xl:[--sw:50%] ${
-          dragging ? "cursor-grabbing select-none" : "md:cursor-grab"
-        }`}
+        onPointerUp={onPointerUp}
+        onPointerCancel={() => {
+          swipe.current = null;
+        }}
       >
-        {items.map((t, i) => {
-          const isActive = i === active;
-          return (
-            <li
-              key={t.name}
-              data-slide
-              role="group"
-              aria-roledescription="slide"
-              aria-label={`${i + 1} of ${items.length}`}
-              onClick={() => !isActive && !dragging && goTo(i)}
-              className={`flex w-[var(--sw)] shrink-0 snap-center px-2 transition-[opacity,transform] duration-500 ease-out md:px-4 ${
-                isActive ? "opacity-100" : "scale-[0.94] cursor-pointer opacity-45 hover:opacity-70"
-              }`}
-            >
+        <span className="tm-under tm-under-1 sheet" aria-hidden="true" />
+        <span className="tm-under tm-under-2 sheet" aria-hidden="true" />
+
+        <div className="tm-stack relative">
+          {items.map((t, i) => {
+            const line = alumLine(t);
+            const gone = passedAwayLine(t.passedAway);
+            return (
               <figure
-                className="pinned sheet relative flex w-full flex-col px-6 pb-7 pt-10 sm:px-9 md:px-12 md:pb-9"
+                key={t.name}
+                role="group"
+                aria-roledescription="slide"
+                aria-label={`${i + 1} of ${n}`}
+                data-active={i === active ? "true" : "false"}
+                className="tm-slide sheet flex flex-col pb-7 pl-10 pr-6 pt-10 sm:pb-9 sm:pl-[4.5rem] sm:pr-10 sm:pt-12"
                 style={{ ["--tilt" as string]: t.tilt }}
               >
                 <span className={`tape ${i % 2 ? "tape-right tape-lime" : "tape-left"}`} aria-hidden="true" />
-                <span className="font-serif text-7xl leading-[0.6] text-tangerine" aria-hidden="true">
+                <span className="tm-mark font-serif text-tangerine" aria-hidden="true">
                   &ldquo;
                 </span>
-                <blockquote className="mt-2 font-serif text-[1.12rem] leading-[1.55] mb-7 text-ink/90 sm:text-[1.25rem] md:text-[1.3rem] md:leading-[1.5]">
-                  {t.quote}
+                <blockquote className="font-serif text-[1.125rem] leading-[1.7] text-ink sm:text-[1.25rem] md:text-[1.375rem] md:leading-[1.65]">
+                  <p>{t.quote}</p>
                 </blockquote>
-                <figcaption className="mt-auto flex items-end justify-between gap-4 border-t border-dashed border-ink/25 pt-5">
-                  <span>
-                    <span className="hand block text-[1.8rem] leading-none text-forest md:text-[2rem]">{t.name}</span>
-                    {alumLine(t) && <span className="label-mono mt-2 block text-ink/70">{alumLine(t)}</span>}
-                    {passedAwayLine(t.passedAway) && (
-                      <span className="label-mono mt-1 block text-ink/70">{passedAwayLine(t.passedAway)}</span>
-                    )}
+                <figcaption className="mt-auto flex items-center gap-4 pt-8">
+                  <span
+                    className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-dusk font-mono text-sm font-medium tracking-[0.08em] text-white"
+                    aria-hidden="true"
+                  >
+                    {t.initials}
                   </span>
-                  <span className="stamp shrink-0 text-ink/70">Member</span>
+                  <span className="min-w-0">
+                    <span className="block text-base font-semibold leading-tight text-ink">{t.name}</span>
+                    {line && <span className="label-mono mt-1.5 block leading-relaxed text-ink/75">{line}</span>}
+                    {gone && <span className="label-mono mt-1 block leading-relaxed text-ink/75">{gone}</span>}
+                  </span>
                 </figcaption>
               </figure>
-            </li>
-          );
-        })}
-      </ul>
+            );
+          })}
+        </div>
+      </div>
 
-      <div className="flex items-center justify-center gap-3 sm:gap-5">
-        <button
-          type="button"
-          onClick={() => goTo(active - 1)}
-          aria-disabled={active === 0}
-          aria-label="Previous testimonial"
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-ink/25 transition-colors hover:border-ink hover:bg-ink hover:text-ivory aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:border-ink/25 aria-disabled:hover:bg-transparent aria-disabled:hover:text-inherit"
-        >
-          <Icon name="back" />
-        </button>
-
-        <div className="flex items-center" role="group" aria-label="Choose a testimonial">
+      <div className="tm-controls mt-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-5" onKeyDown={onKeyDown}>
+        <div className="flex items-center gap-2" role="group" aria-label="Choose a letter">
           {items.map((t, i) => (
             <button
               key={t.name}
               type="button"
-              onClick={() => goTo(i)}
-              aria-label={`Testimonial ${i + 1} of ${items.length}, ${t.name}`}
+              onClick={() => go(i)}
+              aria-label={`Letter from ${t.name}`}
               aria-current={i === active ? "true" : undefined}
-              className="group flex h-11 w-9 items-center justify-center"
+              className={`flex h-11 w-11 items-center justify-center rounded-full border font-mono text-[0.8125rem] font-medium tracking-[0.06em] transition-colors ${
+                i === active
+                  ? "border-blue bg-blue text-white"
+                  : "border-ink/30 text-ink hover:border-ink"
+              }`}
             >
-              <span
-                className={`block h-2.5 rounded-full transition-all duration-300 ${
-                  i === active ? "w-7 bg-tangerine" : "w-2.5 bg-ink/25 group-hover:bg-ink/50"
-                }`}
-              />
+              {t.initials}
             </button>
           ))}
         </div>
 
-        <button
-          type="button"
-          onClick={() => goTo(active + 1)}
-          aria-disabled={active === last}
-          aria-label="Next testimonial"
-          className="flex h-12 w-12 items-center justify-center rounded-full border border-ink/25 transition-colors hover:border-ink hover:bg-ink hover:text-ivory aria-disabled:cursor-default aria-disabled:opacity-30 aria-disabled:hover:border-ink/25 aria-disabled:hover:bg-transparent aria-disabled:hover:text-inherit"
-        >
-          <Icon name="arrow" />
-        </button>
+        <div className="flex items-center gap-3">
+          <p className="label-mono mr-1 tabular-nums text-ink/80" aria-hidden="true">
+            <span className="text-ink">{pad(active + 1)}</span> / {pad(n)}
+          </p>
+          <button type="button" onClick={() => go(active - 1)} aria-label="Previous letter" className={arrow}>
+            <Icon name="back" />
+          </button>
+          <button type="button" onClick={() => go(active + 1)} aria-label="Next letter" className={arrow}>
+            <Icon name="arrow" />
+          </button>
+        </div>
       </div>
 
       <p className="sr-only" aria-live="polite" aria-atomic="true">
-        {status}
+        {`Letter ${active + 1} of ${n}, from ${current?.name ?? ""}`}
       </p>
     </div>
   );
