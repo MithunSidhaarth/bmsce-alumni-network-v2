@@ -8,6 +8,8 @@ import GalleryGrid from "@/components/GalleryGrid";
 import { createClient } from "@/lib/supabase/server";
 import type { GalleryPhoto } from "@/lib/types";
 import { GALLERY_PAGE_SIZE } from "@/lib/gallery";
+import { getMe } from "@/lib/me";
+import EventPhotoGroups, { type EventGroup } from "./EventPhotoGroups";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/gallery" },
@@ -25,14 +27,56 @@ const PRINT_SPOTS = [
 ];
 const PRINT_TILTS = [-5, 4, -1.5];
 
+type EventRef = { id: string; title: string; event_date: string };
+type MemberPhotoRow = GalleryPhoto & { event_id: string; event: EventRef | EventRef[] | null };
+
 export default async function GalleryPage() {
   const supabase = await createClient();
-  const { data, error } = await supabase
+  const select = "id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at";
+  // The main grid is the association's own photographs. Members' photos from
+  // events are grouped under their event below. Before migration 0052 there
+  // is no "source" column: fall back to every photo.
+  let adminOnly = true;
+  let { data, error } = await supabase
     .from("gallery_photos")
-    .select("id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at")
+    .select(select)
+    .eq("source", "admin")
     .order("uploaded_at", { ascending: false })
     .range(0, GALLERY_PAGE_SIZE - 1)
     .returns<GalleryPhoto[]>();
+  if (error) {
+    adminOnly = false;
+    ({ data, error } = await supabase
+      .from("gallery_photos")
+      .select(select)
+      .order("uploaded_at", { ascending: false })
+      .range(0, GALLERY_PAGE_SIZE - 1)
+      .returns<GalleryPhoto[]>());
+  }
+
+  // Signed-in members also see photos members posted from events.
+  const { me } = await getMe();
+  let groups: EventGroup[] = [];
+  if (adminOnly && me?.onboarded && !me.banned_at) {
+    const { data: memberRows } = await supabase
+      .from("gallery_photos")
+      .select(`${select}, event_id, event:events(id, title, event_date)`)
+      .eq("source", "member")
+      .eq("hidden", false)
+      .not("event_id", "is", null)
+      .order("uploaded_at", { ascending: false })
+      .limit(300)
+      .returns<MemberPhotoRow[]>();
+    const byEvent = new Map<string, EventGroup>();
+    for (const r of memberRows ?? []) {
+      const ev = Array.isArray(r.event) ? r.event[0] : r.event;
+      if (!ev) continue;
+      const g: EventGroup = byEvent.get(ev.id) ?? { id: ev.id, title: ev.title, eventDate: ev.event_date, photos: [] };
+      g.photos.push({ id: r.id, image_url: r.image_url, thumbnail_url: r.thumbnail_url, caption: r.caption, uploaded_by: r.uploaded_by, uploaded_at: r.uploaded_at });
+      byEvent.set(ev.id, g);
+    }
+    groups = [...byEvent.values()].sort((a, b) => (a.eventDate < b.eventDate ? 1 : -1));
+  }
 
   // Surfaced instead of silently swallowed — an empty array from a query
   // error looks identical to a genuinely empty gallery otherwise.
@@ -87,11 +131,14 @@ export default async function GalleryPage() {
           </div>
         </section>
 
+        {groups.length > 0 && <EventPhotoGroups groups={groups} />}
+
         <section className="border-t border-gold/30">
           <div className="mx-auto max-w-7xl px-6 py-12 md:px-10 md:py-16">
             <GalleryGrid
               initialPhotos={initialPhotos}
               initialHasMore={initialPhotos.length === GALLERY_PAGE_SIZE}
+              adminOnly={adminOnly}
             />
           </div>
         </section>

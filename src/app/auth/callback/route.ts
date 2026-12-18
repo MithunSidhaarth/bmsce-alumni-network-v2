@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
+import { onboardingPath } from "@/lib/onboarding";
 
 // Hosts allowed to appear in the post-login redirect base, checked against
 // the parsed X-Forwarded-Host header with any port stripped — never a
@@ -88,7 +89,7 @@ export async function GET(request: Request) {
 
         const dest = profile?.onboarded
           ? next
-          : `/onboarding${signupAs ? `?as=${signupAs}` : ""}`;
+          : onboardingPath(signupAs, next);
         return NextResponse.redirect(`${base}${dest}`);
       }
     }

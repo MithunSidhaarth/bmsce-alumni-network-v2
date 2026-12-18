@@ -5,6 +5,7 @@ import HomeFeed from "@/components/v2/HomeFeed";
 import Landing from "@/components/v2/Landing";
 import type { Metadata } from "next";
 import ProfileNudge from "@/components/v2/ProfileNudge";
+import AlumniDayBanner from "@/components/v2/AlumniDayBanner";
 import { getMe } from "@/lib/me";
 
 // Auth state decides which homepage is served, so this renders per request.
@@ -41,6 +42,7 @@ export default async function Home({
     return (
       <>
         <main>
+          <AlumniDayBanner supabase={supabase} />
           {nudge && <ProfileNudge done={done} total={parts.length + 1} firstName={me.full_name?.trim().split(/\s+/)[0] ?? null} />}
           <HomeFeed supabase={supabase} me={me} show={show ?? "all"} count={Number(n) || 0} />
         </main>
@@ -54,6 +56,7 @@ export default async function Home({
     <>
       <Nav />
       <main>
+        <AlumniDayBanner supabase={supabase} />
         <Landing signedIn={Boolean(user)} />
       </main>
       <Footer />

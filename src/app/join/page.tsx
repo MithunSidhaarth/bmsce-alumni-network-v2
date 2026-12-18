@@ -10,6 +10,7 @@ import SpotlightCard from "@/components/SpotlightCard";
 import JoinPanel from "./JoinPanel";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
+import { onboardingPath } from "@/lib/onboarding";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/join" },
@@ -41,7 +42,7 @@ export default async function JoinPage({ searchParams }: Props) {
       .select("onboarded")
       .eq("id", user.id)
       .single();
-    redirect(profile?.onboarded ? next : "/onboarding");
+    redirect(profile?.onboarded ? next : onboardingPath(null, next));
   }
 
   return (
