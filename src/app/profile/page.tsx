@@ -281,13 +281,6 @@ function statusBanner(profile: Profile) {
         className: "border-gold/40 bg-gold/10 text-ink/75",
         text: "You're verified: your profile appears in the alumni directory.",
       };
-    case "rejected":
-      return {
-        className: "border-oxblood/30 bg-paper text-oxblood",
-        text: profile.rejection_reason
-          ? `Your profile wasn't approved: ${profile.rejection_reason}. Update your details and it'll be reviewed again.`
-          : "Your profile wasn't approved. Update your details and it'll be reviewed again.",
-      };
     default:
       return {
         className: "border-gold/40 bg-ivory-dim/60 text-ink/75",
