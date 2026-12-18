@@ -1,0 +1,47 @@
+name: Refresh lockfile
+
+# Dependency bumps are made on deps/** branches by editing package.json only
+# (there is no local npm in the agent sandbox). This job runs `npm install`
+# and commits the regenerated package-lock.json back to the same branch.
+# Pushes made with GITHUB_TOKEN do not trigger workflows, so this cannot loop.
+
+on:
+  push:
+    branches: ['deps/**']
+    paths: ['package.json', 'package-lock.json', '.github/workflows/deps-lock.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deps-lock-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm install
+        run: npm install --no-audit --no-fund --ignore-scripts
+      - name: Show resolved versions
+        run: npm ls next react react-dom eslint-config-next --depth=0 || true
+      - name: Commit lockfile
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json already up to date"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore(deps): refresh package-lock.json"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
