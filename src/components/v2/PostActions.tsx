@@ -3,14 +3,17 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { deletePost, react, setHidden, setPinned, suggestForWall } from "@/app/posts/actions";
+import { deletePost, react, setHidden, setPinned, setResolved, suggestForWall, updatePost } from "@/app/posts/actions";
 import { reportContent } from "@/app/moderation/actions";
 import { REACTIONS } from "@/lib/posts";
 import { motionOK } from "@/lib/motion";
-import type { ReactionKind } from "@/lib/types";
+import type { PostKind, ReactionKind } from "@/lib/types";
 import Icon from "./Icon";
 import { useMenuKeys } from "./useMenuKeys";
 import { said } from "@/lib/fail";
+import { friendlyMessage } from "@/lib/dbError";
+import { useConfirm } from "./ConfirmDialog";
+import PostEditDialog from "./PostEditDialog";
 
 export default function PostActions({
   postId,
@@ -23,6 +26,12 @@ export default function PostActions({
   isAdmin,
   isPinned,
   isHidden,
+  kind,
+  title,
+  body,
+  createdAt,
+  afterDelete,
+  resolved = null,
 }: {
   postId: string;
   href: string;
@@ -34,6 +43,14 @@ export default function PostActions({
   isAdmin: boolean;
   isPinned: boolean;
   isHidden: boolean;
+  kind: PostKind;
+  title: string | null;
+  body: string;
+  createdAt: string;
+  /** Where to go after deleting (the post's own page goes back to the list). */
+  afterDelete?: string;
+  /** Asks and offers: whether it is marked answered or filled; null otherwise. */
+  resolved?: boolean | null;
 }) {
   const router = useRouter();
   const [mine, setMine] = useState<ReactionKind | null>(myReaction);
@@ -44,7 +61,18 @@ export default function PostActions({
   // A fresh number each time a reaction is added, so the burst replays.
   const [burst, setBurst] = useState<{ key: number; glyph: string } | null>(null);
   const [pending, start] = useTransition();
+  const [editing, setEditing] = useState(false);
+  const [dialog, ask] = useConfirm();
   const wrap = useRef<HTMLDivElement | null>(null);
+  // Fresh counts from the server (after a refresh) win when nothing is in flight.
+  useEffect(() => {
+    if (pending) return;
+    setMine(myReaction);
+    setCount(reactionCount);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myReaction, reactionCount]);
+  const canEdit = isOwn && Date.now() - new Date(createdAt).getTime() < 7 * 24 * 60 * 60 * 1000;
+  const resolvedWord = kind === "offer" ? "filled" : "answered";
   const closeMenu = useCallback(() => setMenu(false), []);
   useMenuKeys(wrap, menu, closeMenu);
 
@@ -82,22 +110,45 @@ export default function PostActions({
       } catch (e) {
         setMine(before.mine);
         setCount(before.count);
-        setNote(said(e) ?? "Could not save your reaction.");
+        setNote(friendlyMessage(said(e), "Could not save your reaction."));
       }
     });
   };
 
-  const run = (fn: () => Promise<unknown>, done?: string) => {
+  const run = (fn: () => Promise<unknown>, done?: string, goTo?: string) => {
     setMenu(false);
     start(async () => {
       try {
         await fn();
         if (done) setNote(done);
-        router.refresh();
+        if (goTo) router.push(goTo);
+        else router.refresh();
       } catch (e) {
-        setNote(said(e) ?? "Something went wrong.");
+        setNote(friendlyMessage(said(e), "Something went wrong. Try again."));
       }
     });
+  };
+
+  const report = async () => {
+    setMenu(false);
+    const { ok, text } = await ask({
+      title: "Report this post?",
+      body: "The admins will look at it. Tell them what is wrong if you like.",
+      input: { label: "What is wrong (optional)", maxLength: 500 },
+      confirmLabel: "Send report",
+    });
+    if (ok) run(() => reportContent("post", postId, text), "Reported. Thank you.");
+  };
+
+  const remove = async () => {
+    setMenu(false);
+    const { ok } = await ask({
+      title: "Delete this post?",
+      body: "Its replies and reactions go with it. This cannot be undone.",
+      confirmLabel: "Delete post",
+      danger: true,
+    });
+    if (ok) run(() => deletePost(postId), undefined, afterDelete);
   };
 
   const share = async () => {
@@ -157,7 +208,7 @@ export default function PostActions({
               </span>
             )}
             <span>{current && current.kind !== "like" ? current.label : mine ? "Liked" : "Like"}</span>
-            {count > 0 && <span className="font-mono text-xs">{count}</span>}
+            {count > 0 && <span className="font-mono text-sm">{count}</span>}
           </button>
         </div>
         <button
@@ -165,7 +216,7 @@ export default function PostActions({
           onClick={() => setPicker((v) => !v)}
           aria-expanded={picker}
           aria-label="More reactions"
-          className="flex h-10 w-8 items-center justify-center rounded-full text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
+          className="flex h-11 w-10 items-center justify-center rounded-full text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
         >
           <span aria-hidden="true" className="text-base leading-none">+</span>
         </button>
@@ -173,7 +224,7 @@ export default function PostActions({
         <Link href={`${href}#replies`} className="flex h-10 items-center gap-1.5 rounded-full px-3 font-medium hover:bg-ink/[0.06]">
           <Icon name="comment" className="h-[1.15rem] w-[1.15rem]" />
           <span>Reply</span>
-          {commentCount > 0 && <span className="font-mono text-xs">{commentCount}</span>}
+          {commentCount > 0 && <span className="font-mono text-sm">{commentCount}</span>}
         </Link>
 
         <button type="button" onClick={share} aria-label="Share this post" className="flex h-10 items-center gap-1.5 rounded-full px-3 font-medium hover:bg-ink/[0.06]">
@@ -181,7 +232,7 @@ export default function PostActions({
           <span className="hidden sm:inline">Share</span>
         </button>
 
-        <span role="status" className="ml-1 truncate text-xs text-ink/70">
+        <span role="status" className="ml-1 min-w-0 truncate text-sm text-ink/75">
           {note}
         </span>
 
@@ -221,8 +272,31 @@ export default function PostActions({
       )}
 
       {menu && (
-        <div role="menu" className="sheet absolute right-0 top-[calc(100%-0.25rem)] z-20 w-60 p-1.5 motion-ok:animate-[var(--animate-rise)]">
-          {isOwn && (
+        <div role="menu" className="sheet absolute right-0 top-[calc(100%-0.25rem)] z-20 w-64 p-1.5 motion-ok:animate-[var(--animate-rise)]">
+          {canEdit && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => {
+                setMenu(false);
+                setEditing(true);
+              }}
+            >
+              <Icon name="edit" className="h-4 w-4" /> Edit
+            </button>
+          )}
+          {isOwn && resolved !== null && (
+            <button
+              type="button"
+              role="menuitem"
+              className={item}
+              onClick={() => run(() => setResolved(postId, !resolved), resolved ? "Open again" : `Marked ${resolvedWord}`)}
+            >
+              <Icon name="check" className="h-4 w-4" /> {resolved ? "Mark as still open" : `Mark as ${resolvedWord}`}
+            </button>
+          )}
+          {isOwn && !isAdmin && (
             <button
               type="button"
               role="menuitem"
@@ -247,17 +321,8 @@ export default function PostActions({
               <Icon name="eye" className="h-4 w-4" /> {isHidden ? "Unhide" : "Hide from members"}
             </button>
           )}
-          {!isOwn && (
-            <button
-              type="button"
-              role="menuitem"
-              className={item}
-              onClick={() => {
-                const reason = window.prompt("What is wrong with this post? (optional)");
-                if (reason === null) return setMenu(false);
-                run(() => reportContent("post", postId, reason), "Reported. Thank you.");
-              }}
-            >
+          {!isOwn && !isAdmin && (
+            <button type="button" role="menuitem" className={item} onClick={report}>
               <Icon name="flag" className="h-4 w-4" /> Report
             </button>
           )}
@@ -266,17 +331,30 @@ export default function PostActions({
               type="button"
               role="menuitem"
               className={`${item} text-pin`}
-              onClick={() => {
-                if (window.confirm("Delete this post and its replies? This cannot be undone.")) {
-                  run(() => deletePost(postId));
-                } else setMenu(false);
-              }}
+              onClick={remove}
             >
               <Icon name="trash" className="h-4 w-4" /> Delete
             </button>
           )}
         </div>
       )}
+      {editing && (
+        <PostEditDialog
+          postId={postId}
+          initialTitle={title}
+          initialBody={body}
+          needsTitle={kind === "discussion" || kind === "announcement"}
+          onSave={updatePost}
+          onClose={(saved) => {
+            setEditing(false);
+            if (saved) {
+              setNote("Saved");
+              router.refresh();
+            }
+          }}
+        />
+      )}
+      {dialog}
     </div>
   );
 }

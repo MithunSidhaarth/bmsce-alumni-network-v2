@@ -9,6 +9,8 @@ import Poll from "./Poll";
 import PostActions from "./PostActions";
 import RichText from "./RichText";
 import TransitionLink from "./vt/TransitionLink";
+import ClampedBody from "./ClampedBody";
+import { alumniLine } from "@/lib/alumniLine";
 
 export type Viewer = { id: string; isAdmin: boolean; leadOf?: string[] };
 
@@ -33,13 +35,7 @@ function hostOf(url: string) {
 }
 
 function byline(post: Post) {
-  const a = post.author;
-  if (!a) return "Former member";
-  const bits = [
-    a.user_type === "student" ? "Student" : a.graduation_year ? `Class of ${a.graduation_year}` : "Alumni",
-    a.branch,
-  ].filter(Boolean);
-  return bits.join(" · ");
+  return post.author ? alumniLine(post.author) : "Former member";
 }
 
 // Uploads live in Supabase Storage, which next.config.ts allows for
@@ -99,18 +95,26 @@ export default function PostCard({
   viewer,
   myReaction,
   full = false,
+  resolvedAt = null,
 }: {
   post: Post;
   viewer: Viewer;
   myReaction: ReactionKind | null;
   /** The thread page shows the whole body; lists clamp it. */
   full?: boolean;
+  /** Asks and offers: when the author marked it answered or filled. */
+  resolvedAt?: string | null;
 }) {
   const href = `/community/${post.id}`;
   const isMemory = post.kind === "memory";
   const tilt = isMemory ? (seeded(post.id) - 0.5) * 1.6 : 0;
   const canModerate = viewer.isAdmin || (post.chapter_id ? (viewer.leadOf ?? []).includes(post.chapter_id) : false);
-  const long = post.body.length > 420;
+  // A first guess at whether six lines cut the text (ClampedBody measures).
+  const long = post.body.length > 280 || post.body.split("\n").length > 6;
+  const isAsk = post.kind === "ask" || post.kind === "offer";
+  const resolvedWord = post.kind === "offer" ? "Filled" : "Answered";
+  // Deleting from the post's own page goes back to where it was listed.
+  const afterDelete = full ? (post.chapter ? `/chapters/${post.chapter.slug}` : "/") : undefined;
   const vtName = `post-${post.id}`;
 
   return (
@@ -154,7 +158,7 @@ export default function PostCard({
               </Link>
             )}
           </p>
-          <p className="mt-1 text-[0.8125rem] text-ink/70">
+          <p className="mt-1 text-sm text-ink/75">
             {byline(post)} ·{" "}
             <TransitionLink href={href} vtName={vtName} source="article" className="underline">
               <time dateTime={post.created_at}>{timeAgo(post.created_at)}</time>
@@ -163,7 +167,14 @@ export default function PostCard({
             {post.is_hidden && " · hidden by a moderator"}
           </p>
         </div>
-        {post.kind !== "post" && <span className={`stamp mt-0.5 ${STAMP[post.kind]}`}>{KIND_LABEL[post.kind]}</span>}
+        <div className="flex shrink-0 flex-col items-end gap-1.5">
+          {post.kind !== "post" && <span className={`stamp mt-0.5 ${STAMP[post.kind]}`}>{KIND_LABEL[post.kind]}</span>}
+          {isAsk && resolvedAt && (
+            <span className="stamp border-forest text-forest">
+              <Icon name="check" className="h-3.5 w-3.5" /> {resolvedWord}
+            </span>
+          )}
+        </div>
       </header>
 
       <div className="mt-4">
@@ -173,17 +184,19 @@ export default function PostCard({
             {full ? post.title : <TransitionLink href={href} vtName={vtName} source="article" className="underline">{post.title}</TransitionLink>}
           </h2>
         )}
-        <p
-          className={`whitespace-pre-wrap break-words text-[0.9688rem] leading-relaxed text-ink/90 ${post.title ? "mt-2" : ""} ${
-            full ? "" : "line-clamp-6"
-          }`}
-        >
-          <RichText text={post.body} mentions={post.mentions} />
-        </p>
-        {!full && long && (
-          <TransitionLink href={href} vtName={vtName} source="article" className="mt-1 inline-block text-sm font-semibold text-forest underline">
-            Read the rest
-          </TransitionLink>
+        {full ? (
+          <p className={`whitespace-pre-wrap break-words text-[0.9688rem] leading-relaxed text-ink/90 ${post.title ? "mt-2" : ""}`}>
+            <RichText text={post.body} mentions={post.mentions} />
+          </p>
+        ) : (
+          <ClampedBody
+            href={href}
+            vtName={vtName}
+            guess={long}
+            className={`whitespace-pre-wrap break-words text-[0.9688rem] leading-relaxed text-ink/90 ${post.title ? "mt-2" : ""}`}
+          >
+            <RichText text={post.body} mentions={post.mentions} />
+          </ClampedBody>
         )}
         {post.poll_options && <Poll postId={post.id} options={post.poll_options} counts={post.poll_counts} canVote={!post.is_hidden} />}
         {/* The stored card is only shown while its link is still in the text. */}
@@ -229,6 +242,12 @@ export default function PostCard({
         isAdmin={viewer.isAdmin}
         isPinned={post.is_pinned}
         isHidden={post.is_hidden}
+        kind={post.kind}
+        title={post.title}
+        body={post.body}
+        createdAt={post.created_at}
+        afterDelete={afterDelete}
+        resolved={isAsk ? Boolean(resolvedAt) : null}
       />
     </article>
   );

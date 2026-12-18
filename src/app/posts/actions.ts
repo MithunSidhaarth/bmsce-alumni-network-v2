@@ -10,6 +10,7 @@ import { fetchLinkPreview, firstUrl } from "@/lib/linkPreview";
 import { dispatchPush } from "@/lib/push";
 import type { PostKind, ReactionKind } from "@/lib/types";
 import { fail } from "@/lib/fail";
+import { friendlyDbError } from "@/lib/dbError";
 
 // Every write here is also enforced in Postgres (RLS + the posts_guard
 // trigger). These checks exist to give people a clear message first.
@@ -23,6 +24,16 @@ function mentionIds(mentions: { id: string }[] | undefined) {
   return [...new Set((mentions ?? []).map((m) => m.id).filter((id) => UUID.test(id)))].slice(0, 10).map((id) => ({ id }));
 }
 const REACTION_KINDS: ReactionKind[] = ["like", "cheer", "nostalgia", "insight"];
+
+// A raw database error is logged here and replaced with a sentence a member
+// can act on (lib/dbError).
+function dbFail(error: { code?: string; message?: string }, fallback: string) {
+  console.error("[posts]", error.code ?? "", error.message ?? "");
+  return fail(friendlyDbError(error, fallback));
+}
+
+// Members can correct their own posts for a week after posting.
+const EDIT_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function refresh(postId?: string, chapterSlug?: string | null) {
   revalidatePath("/");
@@ -86,7 +97,7 @@ export async function createPost(input: {
     })
     .select("id")
     .single();
-  if (error) throw fail(error.message);
+  if (error) throw dbFail(error, "Your post could not be published. Try again in a moment.");
   // Photo drop: a photograph shared on an event's page is offered to The Wall
   // (an admin approves it). If today's suggestions are used up, the post
   // still stands; it just is not offered.
@@ -100,24 +111,87 @@ export async function createPost(input: {
 
 export async function deletePost(postId: string) {
   const { supabase } = await actionMember();
-  const { error } = await supabase.from("posts").delete().eq("id", postId);
-  if (error) throw fail(error.message);
+  // Row-level security turns a delete without rights into "0 rows", not an
+  // error, so count what actually went.
+  const { data, error } = await supabase.from("posts").delete().eq("id", postId).select("id");
+  if (error) throw dbFail(error, "That post could not be deleted.");
+  if (!data?.length) throw fail("You can't delete this post. It may already be gone.");
+  refresh(postId);
+}
+
+/**
+ * Correct your own post: its title and text, within a week of posting. The
+ * database (posts_guard) keeps everything else as it was and stamps
+ * updated_at, which the card shows as "edited".
+ */
+export async function updatePost(postId: string, input: { title?: string | null; body: string }) {
+  const { supabase, user } = await actionMember();
+  if (!UUID.test(postId)) throw fail("Unknown post.");
+  const title = (input.title ?? "").trim();
+  const body = (input.body ?? "").trim();
+  if (!body) throw fail("A post can't be empty. Delete it instead.");
+  if (body.length > 10000) throw fail("That post is too long.");
+  if (title.length > 200) throw fail("Keep the title under 200 characters.");
+
+  const { data: post } = await supabase
+    .from("posts")
+    .select("id, author_id, kind, created_at, chapter:chapters(slug)")
+    .eq("id", postId)
+    .maybeSingle();
+  if (!post || post.author_id !== user.id) throw fail("You can only edit your own posts.");
+  if (Date.now() - new Date(post.created_at as string).getTime() > EDIT_WINDOW_MS) {
+    throw fail("Posts can be edited for a week after posting. Add a reply with the correction instead.");
+  }
+  if ((post.kind === "discussion" || post.kind === "announcement") && !title) throw fail("This post needs a title.");
+  await rateLimit(supabase, `post-edit:${user.id}`, 30, 3600);
+
+  const { data, error } = await supabase
+    .from("posts")
+    .update({ title: title || null, body })
+    .eq("id", postId)
+    .eq("author_id", user.id)
+    .select("id");
+  if (error) throw dbFail(error, "Your changes could not be saved.");
+  if (!data?.length) throw fail("You can only edit your own posts.");
+  const chapter = Array.isArray(post.chapter) ? post.chapter[0] : post.chapter;
+  refresh(postId, (chapter as { slug?: string } | null)?.slug ?? null);
+}
+
+/** Asks and offers: the author marks one answered (or filled), or opens it again. */
+export async function setResolved(postId: string, resolved: boolean) {
+  const { supabase, user } = await actionMember();
+  if (!UUID.test(postId)) throw fail("Unknown post.");
+  const { data, error } = await supabase
+    .from("posts")
+    .update({ resolved_at: resolved ? new Date().toISOString() : null })
+    .eq("id", postId)
+    .eq("author_id", user.id)
+    .in("kind", ["ask", "offer"])
+    .select("id");
+  if (error) {
+    // Before migration 0060 the column does not exist yet.
+    if (/resolved_at/.test(error.message ?? "")) throw fail("Marking this as answered isn't available yet.");
+    throw dbFail(error, "That could not be saved.");
+  }
+  if (!data?.length) throw fail("Only the person who posted this can mark it.");
   refresh(postId);
 }
 
 /** Admins and chapter leads only: the database rejects anyone else. */
 export async function setPinned(postId: string, pinned: boolean) {
   const { supabase, isAdmin } = await actionMember();
-  const { error } = await supabase.from("posts").update({ is_pinned: pinned }).eq("id", postId);
-  if (error) throw fail(error.message);
+  const { data, error } = await supabase.from("posts").update({ is_pinned: pinned }).eq("id", postId).select("id");
+  if (error) throw dbFail(error, "That could not be pinned.");
+  if (!data?.length) throw fail("You can't change this post.");
   if (isAdmin) await logAdminAction(supabase, pinned ? "post.pin" : "post.unpin", postId);
   refresh(postId);
 }
 
 export async function setHidden(postId: string, hidden: boolean) {
   const { supabase, isAdmin } = await actionMember();
-  const { error } = await supabase.from("posts").update({ is_hidden: hidden }).eq("id", postId);
-  if (error) throw fail(error.message);
+  const { data, error } = await supabase.from("posts").update({ is_hidden: hidden }).eq("id", postId).select("id");
+  if (error) throw dbFail(error, "That could not be changed.");
+  if (!data?.length) throw fail("You can't change this post.");
   if (isAdmin) await logAdminAction(supabase, hidden ? "post.hide" : "post.unhide", postId);
   refresh(postId);
 }
@@ -153,15 +227,16 @@ export async function addComment(postId: string, body: string, parentId?: string
   const { error } = await supabase
     .from("post_comments")
     .insert({ post_id: postId, author_id: user.id, body: b, parent_id: parentId ?? null, mentions: mentionIds(mentions) });
-  if (error) throw fail(error.message);
+  if (error) throw dbFail(error, "Your reply could not be posted. Try again in a moment.");
   after(() => dispatchPush());
   refresh(postId);
 }
 
 export async function deleteComment(commentId: string, postId: string) {
   const { supabase } = await actionMember();
-  const { error } = await supabase.from("post_comments").delete().eq("id", commentId);
-  if (error) throw fail(error.message);
+  const { data, error } = await supabase.from("post_comments").delete().eq("id", commentId).select("id");
+  if (error) throw dbFail(error, "That reply could not be deleted.");
+  if (!data?.length) throw fail("You can't delete this reply. It may already be gone.");
   refresh(postId);
 }
 
@@ -186,7 +261,7 @@ export async function setFollow(postId: string, follow: boolean) {
   const { error } = follow
     ? await supabase.from("post_follows").upsert({ post_id: postId, user_id: user.id })
     : await supabase.from("post_follows").delete().eq("post_id", postId).eq("user_id", user.id);
-  if (error) throw fail(error.message);
+  if (error) throw dbFail(error, "That could not be changed.");
   revalidatePath(`/community/${postId}`);
 }
 
@@ -197,7 +272,7 @@ export async function votePoll(postId: string, option: number | null): Promise<n
   await rateLimit(supabase, `vote:${user.id}`, 120, 3600);
   if (option === null) {
     const { error } = await supabase.from("poll_votes").delete().eq("post_id", postId).eq("user_id", user.id);
-    if (error) throw fail(error.message);
+    if (error) throw dbFail(error, "Your vote could not be taken back.");
   } else {
     if (!Number.isInteger(option) || option < 0 || option > 3) throw fail("Unknown option.");
     // The database checks that the post has a poll and that the option exists.
@@ -251,7 +326,7 @@ export async function pinNote(text: string): Promise<"published" | "pending"> {
     .insert({ author_id: user.id, kind: "post", body })
     .select("id")
     .single();
-  if (error) throw fail(error.message);
+  if (error) throw dbFail(error, "Your note could not be pinned.");
 
   if (isAdmin) {
     const { error: pinError } = await supabase
@@ -278,6 +353,6 @@ export async function pinNote(text: string): Promise<"published" | "pending"> {
 export async function suggestForWall(postId: string) {
   const { supabase } = await actionMember();
   const { data, error } = await supabase.rpc("suggest_for_noticeboard", { p_post: postId });
-  if (error) throw fail(error.message);
+  if (error) throw dbFail(error, "That could not be suggested for The Wall.");
   return data as string;
 }
