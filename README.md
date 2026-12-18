@@ -93,6 +93,23 @@ Vercel's Hobby plan runs cron jobs once a day. For a tighter schedule, change
 the cron expression on a paid plan, or call the same route from any scheduler
 with `Authorization: Bearer $CRON_SECRET`.
 
+### Admin alerts
+
+Every admin (role `admin`, not suspended) is told about sign-ups, members
+ready for review, a colleague's verify/reject decision, reports, bans,
+suspensions, admin role changes, chapter requests with no lead, failed
+Instagram syncs and digests, the daily graduation run, check-in milestones
+and photos posted to events (migration 0054, `private.notify_admins`). Alerts
+land in Notifications under "Admin alerts"; each admin picks in-app, push or
+email per category at `/admin#admin-alerts`. Bursts (more than 20 sign-ups in
+ten minutes) collapse into one rolling notification.
+
+Email is one digest per admin at most every ten minutes; role changes and bans
+email at once. `src/lib/adminAlerts.ts` sends them. It runs after app opens
+(`flushPush`), in the daily digests cron, and at `/api/cron/admin-alerts`.
+On Hobby, point any external scheduler at that route every ten minutes with
+`Authorization: Bearer $CRON_SECRET` for a steady cadence.
+
 ### Email digests
 
 Admins pick published articles, preview the email, and send it or schedule it

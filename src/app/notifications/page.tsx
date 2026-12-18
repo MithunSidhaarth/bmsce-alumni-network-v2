@@ -15,15 +15,30 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function NotificationsPage() {
-  const { supabase, me } = await requireMember("/notifications");
-  const { data } = await supabase
-    .from("notifications")
-    .select("id, type, title, body, link, read_at, created_at, actor:profiles!notifications_actor_id_fkey(full_name, photo_url)")
-    .eq("user_id", me.id)
-    .order("created_at", { ascending: false })
-    .limit(60);
+  const { supabase, me, isAdmin } = await requireMember("/notifications");
+  const select = "id, type, title, body, link, read_at, created_at, actor:profiles!notifications_actor_id_fkey(full_name, photo_url)";
+  const [{ data }, adminRes] = await Promise.all([
+    supabase
+      .from("notifications")
+      .select(select)
+      .eq("user_id", me.id)
+      .not("type", "like", "admin_%")
+      .order("created_at", { ascending: false })
+      .limit(60),
+    // Admin alerts (migration 0054) are listed on their own, above the rest.
+    isAdmin
+      ? supabase
+          .from("notifications")
+          .select(select)
+          .eq("user_id", me.id)
+          .like("type", "admin_%")
+          .order("created_at", { ascending: false })
+          .limit(40)
+      : Promise.resolve({ data: null }),
+  ]);
   const rows = data ?? [];
-  const unread = rows.filter((n) => !n.read_at).length;
+  const adminRows = adminRes.data ?? [];
+  const unread = rows.filter((n) => !n.read_at).length + adminRows.filter((n) => !n.read_at).length;
   // Opening the page counts as seeing them. This render still highlights
   // what was new; the bell is clear from the next navigation on.
   if (unread > 0) {
@@ -48,8 +63,51 @@ export default async function NotificationsPage() {
         <div className="mt-6">
           <DeviceSetup />
         </div>
+        {adminRows.length > 0 && (
+          <section aria-labelledby="admin-alerts-heading" className="mt-6">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="admin-alerts-heading" className="font-display text-xl font-bold">
+                Admin alerts
+              </h2>
+              <Link href="/admin#admin-alerts" className="text-sm font-semibold underline">
+                Choose what reaches you
+              </Link>
+            </div>
+            <ul className="sheet mt-3 divide-y divide-ink/10 border-l-4 border-l-brand-ink">
+              {adminRows.map((n) => (
+                <li key={n.id}>
+                  <Link
+                    href={n.link ?? "/admin"}
+                    className={`flex gap-3 px-4 py-3.5 transition-colors hover:bg-lime/25 sm:px-5 ${n.read_at ? "" : "bg-lime/20"}`}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-bold text-white ${
+                            n.type === "admin_security" ? "bg-red" : "bg-brand-ink"
+                          }`}
+                        >
+                          {n.type === "admin_security" ? "Admin · Security" : "Admin"}
+                        </span>
+                        <span className={`text-[0.9375rem] leading-snug ${n.read_at ? "" : "font-semibold"}`}>{n.title}</span>
+                      </span>
+                      {n.body && <span className="mt-0.5 line-clamp-2 block text-sm text-ink/75">{n.body}</span>}
+                      <time dateTime={n.created_at} className="mt-1 block text-xs text-ink/75">
+                        {timeAgo(n.created_at)}
+                      </time>
+                    </span>
+                    {!n.read_at && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-tangerine" aria-label="Unread" />}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {adminRows.length > 0 && rows.length > 0 && (
+          <h2 className="mt-8 font-display text-xl font-bold">Your notifications</h2>
+        )}
         {rows.length === 0 ? (
-          <EmptyState
+          adminRows.length > 0 ? null : <EmptyState
             title="All quiet"
             body="Replies to conversations you follow, reactions to your posts, chapter approvals and membership updates show up here."
           />

@@ -4,6 +4,7 @@ import SeriesChart from "@/components/v2/admin/SeriesChart";
 import { AdminHeader, Empty, Panel, Pill, Stat, table } from "@/components/v2/admin/ui";
 import { requireAdmin } from "@/lib/me";
 import { shortDate, timeAgo } from "@/lib/format";
+import AdminAlertsPanel, { type AlertPrefs } from "./AdminAlertsPanel";
 
 export const metadata: Metadata = { title: "Admin: BMSCE Alumni Network" };
 export const dynamic = "force-dynamic";
@@ -25,9 +26,28 @@ type Metrics = {
 };
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  const { supabase } = await requireAdmin();
+  const { supabase, me } = await requireAdmin();
   const days = RANGES.includes(Number((await searchParams).range)) ? Number((await searchParams).range) : 30;
-  const { data, error } = await supabase.rpc("admin_metrics", { p_days: days });
+  const [{ data, error }, prefsRes, pendingRes] = await Promise.all([
+    supabase.rpc("admin_metrics", { p_days: days }),
+    supabase
+      .from("admin_alert_prefs")
+      .select("signups, verification, decisions, safety, events, system")
+      .eq("admin_id", me.id)
+      .maybeSingle(),
+    supabase.from("profiles").select("id", { count: "exact", head: true }).eq("verification_status", "unverified"),
+  ]);
+  // Before migration 0054 the table does not exist: show the defaults.
+  const alertPrefs: AlertPrefs = {
+    signups: "email",
+    verification: "email",
+    decisions: "email",
+    safety: "email",
+    events: "email",
+    system: "email",
+    ...((prefsRes.data as AlertPrefs | null) ?? {}),
+  };
+  const pendingNow = pendingRes.count ?? 0;
   const m = data as Metrics | null;
 
   if (error || !m) {
@@ -57,6 +77,21 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           ))}
         </div>
       </AdminHeader>
+
+      {pendingNow > 0 && (
+        <Link
+          href="/admin/review"
+          className="keep-day mb-6 flex flex-wrap items-center gap-3 rounded-md border border-ink/15 bg-paper px-4 py-3 text-[0.9375rem] text-ink hover:border-ink"
+        >
+          <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-red px-2 font-mono text-sm font-bold text-white">
+            {pendingNow > 999 ? "999+" : pendingNow}
+          </span>
+          <span className="font-semibold">
+            {pendingNow === 1 ? "1 member is" : `${pendingNow} members are`} waiting for verification
+          </span>
+          <span className="ml-auto text-sm font-semibold text-blue underline">Open the queue</span>
+        </Link>
+      )}
 
       <div className="mb-7 flex flex-wrap gap-3">
         <Stat label="Registered members" value={m.members.total} hint={`${m.members.new_in_range} joined in the last ${label}`} />
@@ -188,6 +223,12 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
               </li>
             )}
           </ul>
+        </Panel>
+      </div>
+
+      <div id="admin-alerts" className="scroll-mt-24">
+        <Panel title="Admin alerts">
+          <AdminAlertsPanel initial={alertPrefs} />
         </Panel>
       </div>
     </>

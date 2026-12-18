@@ -8,6 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 import { COUNTRIES } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
 import { safeNextPath } from "@/lib/nav";
+import { getVerificationState, verifyPath } from "@/lib/verification";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -41,8 +42,15 @@ export default async function OnboardingPage({
     .eq("id", user.id)
     .single<Profile>();
 
-  // Finished profiles go home; skipped ones can come back and finish.
-  if (profile?.onboarded && profile.profile_completed_at) redirect(next);
+  // The verification step (LinkedIn or a document) comes right after the
+  // profile, for anyone not verified yet. See src/lib/verification.ts.
+  const verification = await getVerificationState(supabase, user);
+
+  // Finished profiles go on (through the verification step if it is still
+  // required); skipped ones can come back and finish.
+  if (profile?.onboarded && profile.profile_completed_at) {
+    redirect(!verification.done && verification.required ? verifyPath(next) : next);
+  }
 
   const { data: contact } = await supabase
     .from("member_contacts")
@@ -64,6 +72,7 @@ export default async function OnboardingPage({
               prefill={prefillFrom(user)}
               requestedUserType={requestedType}
               next={next}
+              verifyNext={!verification.done}
             />
           </div>
         </section>

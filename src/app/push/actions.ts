@@ -5,6 +5,7 @@ import { actionMember } from "@/lib/me";
 import { rateLimit } from "@/lib/rateLimit";
 import { dispatchPush, pushConfigured, sendPush } from "@/lib/push";
 import { dispatchMessageEmails } from "@/lib/messageEmail";
+import { dispatchAdminAlerts } from "@/lib/adminAlerts";
 
 /**
  * Ask the server to deliver any push notifications that are waiting. Called
@@ -13,7 +14,7 @@ import { dispatchMessageEmails } from "@/lib/messageEmail";
  */
 export async function flushPush(): Promise<void> {
   await actionMember();
-  after(() => Promise.all([dispatchPush(), dispatchMessageEmails()]));
+  after(() => Promise.all([dispatchPush(), dispatchMessageEmails(), dispatchAdminAlerts()]));
 }
 
 /** Send a test notification to the signed-in member's own devices. */

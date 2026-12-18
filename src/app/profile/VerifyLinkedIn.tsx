@@ -6,16 +6,17 @@ import { createClient } from "@/lib/supabase/client";
 // Links a LinkedIn identity to the signed-in account. Requires "Allow manual
 // linking" to be enabled in Supabase Auth settings; otherwise the error is
 // shown so it's obvious what to switch on.
-export default function VerifyLinkedIn() {
+export default function VerifyLinkedIn({ next = "/profile" }: { next?: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const link = async () => {
+    if (busy) return;
     setBusy(true);
     setError(null);
     const { error } = await createClient().auth.linkIdentity({
       provider: "linkedin_oidc",
-      options: { redirectTo: `${window.location.origin}/auth/callback?next=/profile` },
+      options: { redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(next)}` },
     });
     if (error) {
       setError(error.message);
@@ -28,8 +29,8 @@ export default function VerifyLinkedIn() {
       <button
         type="button"
         onClick={link}
-        disabled={busy}
-        className="rounded-sm border border-oxblood/40 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood transition-colors hover:bg-paper disabled:opacity-60"
+        aria-busy={busy}
+        className="rounded-sm border border-oxblood/40 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood transition-colors hover:bg-oxblood/10"
       >
         {busy ? "Redirecting…" : "Verify with LinkedIn"}
       </button>
