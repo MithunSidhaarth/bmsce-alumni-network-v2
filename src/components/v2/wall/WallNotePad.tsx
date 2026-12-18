@@ -141,7 +141,7 @@ export default function WallNotePad({ isAdmin }: { isAdmin: boolean }) {
               onChange={(e) => setText(e.target.value.slice(0, MAX))}
               rows={4}
               placeholder="A memory, a hello, a thank you"
-              className="hand mt-1 w-full resize-none border-0 bg-transparent text-[1.5rem] leading-[1.15] text-ink placeholder:text-ink/70 focus:outline-none"
+              className="hand mt-1 w-full resize-none border-0 bg-transparent text-[1.5rem] leading-[1.15] text-ink placeholder:text-ink/70 focus:outline-none focus-visible:shadow-[inset_0_-2px_0_var(--color-blue)]"
             />
             <div className="mt-1 flex items-center gap-2">
               <button type="button" onClick={submit} disabled={pending || text.trim().length < 3} className="btn btn-sm">

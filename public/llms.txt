@@ -18,12 +18,10 @@
 - https://bmscealumni.org/notable-alumni - alumni the Network highlights
 - https://bmscealumni.org/events - reunions and events
 - https://bmscealumni.org/noticeboard - The Wall
-- https://bmscealumni.org/careers - jobs, internships and mentorship
-- https://bmscealumni.org/leadership - who runs the Network
 - https://bmscealumni.org/faqs - common questions
 - https://bmscealumni.org/press - press and media
 - https://bmscealumni.org/join - how to join
 
 ## Not public
 
-The member directory (/directory) and member profiles (/profile, /p/...) are private to signed-in members. They are not published for indexing, and member data is not available to crawlers. Contact: bmscealumni@bmsce.ac.in.
+The member directory (/directory), member profiles (/profile, /p/...) and careers listings (/careers) are private to signed-in members. They are not published for indexing, and member data is not available to crawlers. Contact: bmscealumni@bmsce.ac.in.

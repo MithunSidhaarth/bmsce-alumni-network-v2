@@ -9,10 +9,19 @@ import Icon from "./Icon";
  */
 export default function ThemeToggle({ className = "", label = false }: { className?: string; label?: boolean }) {
   const [night, setNight] = useState(false);
-  useEffect(() => setNight(document.documentElement.dataset.theme === "night"), []);
+  // There is more than one switch on a page (header, pinned header, footer):
+  // each follows the page's theme, so their icons and labels never disagree.
+  useEffect(() => {
+    const root = document.documentElement;
+    const sync = () => setNight(root.dataset.theme === "night");
+    sync();
+    const mo = new MutationObserver(sync);
+    mo.observe(root, { attributes: true, attributeFilter: ["data-theme"] });
+    return () => mo.disconnect();
+  }, []);
 
   const flip = () => {
-    const next = !night;
+    const next = document.documentElement.dataset.theme !== "night";
     setNight(next);
     if (next) document.documentElement.dataset.theme = "night";
     else delete document.documentElement.dataset.theme;

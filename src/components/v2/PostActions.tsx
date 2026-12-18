@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { deletePost, react, setHidden, setPinned, suggestForWall } from "@/app/posts/actions";
@@ -9,6 +9,7 @@ import { REACTIONS } from "@/lib/posts";
 import { motionOK } from "@/lib/motion";
 import type { ReactionKind } from "@/lib/types";
 import Icon from "./Icon";
+import { useMenuKeys } from "./useMenuKeys";
 import { said } from "@/lib/fail";
 
 export default function PostActions({
@@ -44,6 +45,8 @@ export default function PostActions({
   const [burst, setBurst] = useState<{ key: number; glyph: string } | null>(null);
   const [pending, start] = useTransition();
   const wrap = useRef<HTMLDivElement | null>(null);
+  const closeMenu = useCallback(() => setMenu(false), []);
+  useMenuKeys(wrap, menu, closeMenu);
 
   useEffect(() => {
     if (!picker && !menu) return;
