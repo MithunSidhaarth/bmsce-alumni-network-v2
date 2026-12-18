@@ -1,12 +1,55 @@
 // Event check-in (migration 0052). Shared by the event page, its client
 // panel, the /alumni-day redirect and the admin attendance view.
 
+export type ProgrammeItem = { time?: string | null; title?: string | null; note?: string | null };
+export type EventPerson = { role?: string | null; name?: string | null; title?: string | null; photo_url?: string | null };
+
 export type EventExtras = {
   slug: string | null;
   featured: boolean | null;
+  checkin_enabled: boolean | null;
   checkin_opens_at: string | null;
   checkin_closes_at: string | null;
+  subtitle: string | null;
+  programme: unknown;
+  people: unknown;
+  register_url: string | null;
+  contact_email: string | null;
 };
+
+export const EXTRAS_COLUMNS =
+  "slug, featured, checkin_enabled, checkin_opens_at, checkin_closes_at, subtitle, programme, people, register_url, contact_email";
+
+const str = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/** The programme, cleaned: only items with a title. */
+export function readProgramme(raw: unknown): ProgrammeItem[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+    .map((x) => ({ time: str(x.time), title: str(x.title), note: str(x.note) }))
+    .filter((x) => x.title);
+}
+
+/** The people, cleaned: only entries with a name. */
+export function readPeople(raw: unknown): EventPerson[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((x): x is Record<string, unknown> => Boolean(x) && typeof x === "object")
+    .map((x) => ({ role: str(x.role), name: str(x.name), title: str(x.title), photo_url: str(x.photo_url) }))
+    .filter((x) => x.name);
+}
+
+export type EventPhoto = {
+  id: string;
+  image_url: string;
+  thumbnail_url: string;
+  caption: string | null;
+  uploaded_by: string | null;
+  uploaded_at: string;
+};
+
+export const PHOTO_COLUMNS = "id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at";
 
 export type CheckinStatus = {
   opensAt: string;
@@ -43,7 +86,10 @@ export type AdminAttendee = {
  * The check-in window, the same rule as public.event_checkin_window():
  * explicit times when set, otherwise the whole event day in IST.
  */
-export function checkinWindow(eventDate: string, extras: Pick<EventExtras, "checkin_opens_at" | "checkin_closes_at"> | null) {
+export function checkinWindow(
+  eventDate: string,
+  extras: { checkin_opens_at: string | null; checkin_closes_at: string | null } | null
+) {
   const day = new Date(eventDate).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
   const dayStart = new Date(`${day}T00:00:00+05:30`);
   const opensAt = extras?.checkin_opens_at ?? dayStart.toISOString();
