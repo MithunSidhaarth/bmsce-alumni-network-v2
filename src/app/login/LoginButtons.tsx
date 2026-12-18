@@ -4,6 +4,7 @@ import { useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import EmailSignIn from "./EmailSignIn";
 import Icon from "@/components/v2/Icon";
+import { useBackForwardReset } from "@/lib/useBackForwardReset";
 
 type Props = {
   userType?: "alumni" | "student";
@@ -22,6 +23,9 @@ export default function LoginButtons({
   const [loading, setLoading] = useState<null | "google" | "linkedin_oidc">(
     null
   );
+  // Back from Google/LinkedIn (cancel) restores this page from bfcache with
+  // the buttons still busy; make them usable again.
+  useBackForwardReset(() => setLoading(null));
   const signIn = async (provider: "google" | "linkedin_oidc") => {
     setLoading(provider);
     // Carry both the post-login destination and the chosen entry path

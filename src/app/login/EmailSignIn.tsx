@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
 import Icon from "@/components/v2/Icon";
+import { useBackForwardReset } from "@/lib/useBackForwardReset";
 import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
 // Email sign-in for existing members: a one-time login link (default) or a
@@ -36,7 +38,14 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
   const [sent, setSent] = useState<Sent | null>(null);
   const [wait, setWait] = useState(0);
 
+  const joinParams = new URLSearchParams();
+  if (userType === "student") joinParams.set("as", "student");
+  if (next !== "/") joinParams.set("next", next);
+  const joinHref = joinParams.toString() ? `/join?${joinParams.toString()}` : "/join";
+
   // Resend countdown after a link or reset email goes out.
+  useBackForwardReset(() => setBusy(false));
+
   useEffect(() => {
     if (wait <= 0) return;
     const t = setTimeout(() => setWait((w) => w - 1), 1000);
@@ -71,7 +80,11 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
 
   const sendReset = async (to: string) => {
     const { error } = await createClient().auth.resetPasswordForEmail(to, {
-      redirectTo: callbackUrl({ type: "recovery", next: "/reset-password" }),
+      // Keep where they were going (a QR check-in, say) for after the reset.
+      redirectTo: callbackUrl({
+        type: "recovery",
+        next: next === "/" ? "/reset-password" : `/reset-password?next=${encodeURIComponent(next)}`,
+      }),
     });
     if (error) throw error;
   };
@@ -149,6 +162,14 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
           about an hour.
         </p>
         <p className="mt-3 text-xs text-ink/75">Open it in this browser. Nothing there? Check spam or promotions.</p>
+        {sent.kind === "link" && (
+          <p className="mt-3 text-sm text-ink/75">
+            New here? A login link only goes to existing accounts.{" "}
+            <Link href={joinHref} className="font-semibold text-blue underline underline-offset-4">
+              Join the Network
+            </Link>
+          </p>
+        )}
         {error && <p role="alert" className="mt-3 text-sm text-pin">{error}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={resend} disabled={busy || wait > 0} className="btn btn-ghost btn-sm min-w-[8.5rem] tabular-nums">

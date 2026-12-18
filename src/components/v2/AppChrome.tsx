@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { signOutThisDevice } from "@/lib/signOut";
 import { flushPush } from "@/app/push/actions";
 import type { Me } from "@/lib/me";
 import Avatar from "./Avatar";
@@ -146,7 +147,7 @@ export default function AppChrome({ me }: { me: Me }) {
   }, [menuOpen]);
 
   const signOut = async () => {
-    await createClient().auth.signOut();
+    await signOutThisDevice();
     router.push("/");
     router.refresh();
   };

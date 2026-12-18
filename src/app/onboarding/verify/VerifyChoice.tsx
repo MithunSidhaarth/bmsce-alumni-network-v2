@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { verifyPath, type VerificationState } from "@/lib/verification";
 import Icon from "@/components/v2/Icon";
+import { useBackForwardReset } from "@/lib/useBackForwardReset";
 import ProofUploader from "@/components/v2/ProofUploader";
 
 // ---------------------------------------------------------------------------
@@ -57,6 +58,9 @@ export default function VerifyChoice({
   // Null until the uploader has loaded the member's files.
   const [docCount, setDocCount] = useState<number | null>(null);
   const [linking, setLinking] = useState(false);
+  // Back from LinkedIn (cancel) restores the page from bfcache mid-"Opening
+  // LinkedIn…"; let them try again.
+  useBackForwardReset(() => setLinking(false));
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(linkedinError ? friendlyLinkError(linkedinError) : null);
 
