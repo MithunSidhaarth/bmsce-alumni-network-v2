@@ -114,7 +114,7 @@ export default async function HomeFeed({
     verified ? supabase.rpc("people_you_may_know", { p_limit: 4 }) : Promise.resolve({ data: [] }),
     profileRows(supabase)
       .eq("id", me.id)
-      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date")
+      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date, graduation_year")
       .maybeSingle(),
     blockedIds(supabase, me.id),
   ]);

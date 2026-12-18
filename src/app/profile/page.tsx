@@ -14,6 +14,7 @@ import IdCard from "@/components/v2/IdCard";
 import { deptLine, idLines, classOf } from "@/lib/dept";
 import ProofUploader from "@/components/v2/ProofUploader";
 import { profileRows } from "@/lib/profileRows";
+import SignInMethods from "./SignInMethods";
 
 export const metadata: Metadata = {
   title: "My profile: BMSCE Alumni Network",
@@ -27,7 +28,7 @@ export default async function ProfilePage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/profile");
 
   const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
@@ -82,7 +83,7 @@ export default async function ProfilePage() {
               <Eyebrow>My profile</Eyebrow>
               <Link
                 href="/profile/edit"
-                className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
+                className="font-sans text-sm font-semibold text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
               >
                 Edit
               </Link>
@@ -146,7 +147,7 @@ export default async function ProfilePage() {
                   <a href="/profile/card" download="bms-id-card.png" className="btn btn-ghost btn-sm">
                     Save my ID card
                   </a>
-                  <Link href={`/directory/${profile.id}`} className="btn btn-ghost btn-sm">
+                  <Link href={`/directory/${profile.id}?as=member`} className="btn btn-ghost btn-sm">
                     See it as others do
                   </Link>
                 </div>
@@ -185,7 +186,7 @@ export default async function ProfilePage() {
 
             {eduList.length > 0 && (
               <div className="mt-8 border-t border-gold/25 pt-8">
-                <h2 className="font-sans text-xs font-medium uppercase tracking-[0.16em] text-ink/70">
+                <h2 className="font-sans text-sm font-semibold text-ink/75">
                   Higher education
                 </h2>
                 <ul className="mt-3 flex flex-col gap-2">
@@ -201,6 +202,14 @@ export default async function ProfilePage() {
                 </ul>
               </div>
             )}
+
+            <SignInMethods
+              email={user.email ?? ""}
+              identities={(user.identities ?? []).map((i) => ({
+                provider: i.provider,
+                email: typeof i.identity_data?.email === "string" ? (i.identity_data.email as string) : null,
+              }))}
+            />
 
             <AccountManagement userId={profile.id} />
           </div>
@@ -226,7 +235,7 @@ function Row({
   const href = isLink ? safeUrl(value) : null;
   return (
     <div className={full ? "sm:col-span-2" : ""}>
-      <dt className="font-sans text-xs font-medium uppercase tracking-[0.16em] text-ink/70">
+      <dt className="font-sans text-sm font-semibold text-ink/75">
         {label}
       </dt>
       <dd className="mt-1.5 font-sans text-sm leading-relaxed text-ink/80">
@@ -248,6 +257,16 @@ function Row({
 }
 
 function statusBanner(profile: Profile) {
+  // A decision on the account comes first, for students as well.
+  if (profile.verification_status === "rejected") {
+    const reason = profile.rejection_reason?.trim().replace(/[.!\s]+$/, "");
+    return {
+      className: "border-oxblood/30 bg-paper text-oxblood",
+      text: reason
+        ? `Your profile wasn't approved: ${reason}. Upload another document below, or update your details, and it will be reviewed again.`
+        : "Your profile wasn't approved. Upload another document below, or update your details, and it will be reviewed again.",
+    };
+  }
   if (profile.user_type === "student") {
     return {
       className: "border-gold/40 bg-gold/10 text-ink/75",
@@ -261,13 +280,6 @@ function statusBanner(profile: Profile) {
       return {
         className: "border-gold/40 bg-gold/10 text-ink/75",
         text: "You're verified: your profile appears in the alumni directory.",
-      };
-    case "rejected":
-      return {
-        className: "border-oxblood/30 bg-paper text-oxblood",
-        text: profile.rejection_reason
-          ? `Your profile wasn't approved: ${profile.rejection_reason}. Update your details and it'll be reviewed again.`
-          : "Your profile wasn't approved. Update your details and it'll be reviewed again.",
       };
     default:
       return {

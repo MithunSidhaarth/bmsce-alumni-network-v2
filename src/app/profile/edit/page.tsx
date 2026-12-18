@@ -6,6 +6,7 @@ import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
 import OnboardingForm from "@/app/onboarding/OnboardingForm";
 import ProfileSettings from "@/components/v2/ProfileSettings";
+import SaveGroup from "@/components/v2/SaveGroup";
 import DigestToggle from "@/components/v2/DigestToggle";
 import { createClient } from "@/lib/supabase/server";
 import { PROFILE_COLUMNS, type Profile, type EducationEntry } from "@/lib/types";
@@ -23,7 +24,7 @@ export default async function EditProfilePage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
+  if (!user) redirect("/login?next=/profile/edit");
 
   const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
@@ -53,11 +54,13 @@ export default async function EditProfilePage() {
           <div className="mx-auto max-w-2xl px-6 pb-24 pt-16 md:pt-24">
             <Eyebrow>My profile</Eyebrow>
             <h1 className="slash mt-6 font-display text-[clamp(2.25rem,6vw,3.5rem)] leading-[1.02] tracking-tight text-ink">
-              Edit your details.
+              Edit your profile.
             </h1>
             <p className="mt-5 max-w-xl font-sans text-base leading-relaxed text-ink/70">
-              Keep your profile current: changes save straight away.
+              Change anything below, then press <strong className="font-semibold text-ink">Save changes</strong> at the
+              bottom. Your skills and privacy choices are saved with the rest.
             </p>
+            <SaveGroup formId="edit-profile-form" doneHref="/profile">
             <div className="mt-10">
               <OnboardingForm
                 userId={user.id}
@@ -68,6 +71,7 @@ export default async function EditProfilePage() {
                 email={user.email ?? ""}
                 initialEducation={education ?? []}
                 redirectTo="/profile"
+                mode="edit"
               />
             </div>
             {profile && (
@@ -89,6 +93,7 @@ export default async function EditProfilePage() {
                 identityLocked={profile.onboarded && profile.verification_status === "verified" && profile.role !== "admin"}
               />
             )}
+            </SaveGroup>
             <DigestToggle initialOn={digestOn === true} />
             <div className="mt-8">
               <DeviceSetup />

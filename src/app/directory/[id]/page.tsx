@@ -33,8 +33,16 @@ type Shown = Pick<
 
 const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_industry: true, show_location: true, show_linkedin: false };
 
-export default async function MemberProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MemberProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ as?: string }>;
+}) {
   const { id } = await params;
+  // ?as=member on your own profile: see it the way other members do.
+  const asMember = (await searchParams).as === "member";
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, me, verified, isAdmin } = await requireMember(`/directory/${id}`);
   const careersEnabledPromise = getCareersEnabled();
@@ -94,7 +102,8 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   const own = p.id === me.id;
   // The member's own visibility choices. Their own view and admins see everything.
   const privacy = { ...DEFAULT_PRIVACY, ...(p.privacy ?? {}) };
-  const all = own || isAdmin;
+  const preview = own && asMember;
+  const all = (own && !preview) || (isAdmin && !preview);
   const showWork = all || privacy.show_work;
   const showIndustry = all || privacy.show_industry !== false;
   const showLocation = all || privacy.show_location;
@@ -126,6 +135,15 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   return (
     <>
       <main className="mx-auto max-w-[1080px] px-4 pb-16 pt-6 md:px-8">
+        {preview && (
+          <p role="status" className="sheet mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-[0.9375rem]">
+            <strong>Preview: this is what other members see.</strong>
+            <span className="text-ink/75">Anything you switched off in your privacy settings is hidden here.</span>
+            <a href="/profile" className="font-semibold underline">
+              Back to your profile
+            </a>
+          </p>
+        )}
         <Link href="/directory" className="inline-flex items-center gap-2 text-sm font-semibold text-ink/70 hover:text-ink">
           <Icon name="back" className="h-4 w-4" /> Alumni Network
         </Link>

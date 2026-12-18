@@ -7,6 +7,8 @@ import { createClient } from "@/lib/supabase/client";
 import { BRANCHES, COUNTRIES, INDIA_STATES, INDUSTRIES } from "@/lib/constants";
 import type { Profile, UserType, EducationEntry } from "@/lib/types";
 import { said } from "@/lib/fail";
+import { resizeImage } from "@/lib/resizeImage";
+import { useSaveGroup } from "@/components/v2/SaveGroup";
 
 const FIELD =
   "w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink placeholder:text-ink/70 transition-colors focus:border-gold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -23,7 +25,7 @@ const AVATAR_MIME_EXT: Record<string, string> = {
 };
 const MAX_AVATAR = 5 * 1024 * 1024;
 const LABEL =
-  "font-sans text-xs font-medium uppercase tracking-[0.16em] text-ink/70";
+  "font-sans text-sm font-semibold text-ink/80";
 
 export default function OnboardingForm({
   userId,
@@ -33,6 +35,7 @@ export default function OnboardingForm({
   redirectTo = "/",
   initialEducation = [],
   requestedUserType = null,
+  mode = "onboarding",
 }: {
   userId: string;
   initial: Profile | null;
@@ -45,7 +48,12 @@ export default function OnboardingForm({
   // server-side in page.tsx) — just sets the form's default, same as
   // before; the visible toggle below still lets the user change it.
   requestedUserType?: UserType | null;
+  /** "edit": the Edit profile page. One Save button for the whole page (the
+   *  SaveGroup around it), edit wording, and no redirect after saving. */
+  mode?: "onboarding" | "edit";
 }) {
+  const editing = mode === "edit";
+  const group = useSaveGroup();
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
 
@@ -189,6 +197,7 @@ export default function OnboardingForm({
     setErrors(errs);
     if (Object.keys(errs).length > 0) {
       setError(null);
+      group?.setState({ error: "Some details need attention. They are marked above." });
       // Bring the first invalid field into view.
       setTimeout(() => {
         document
@@ -200,8 +209,19 @@ export default function OnboardingForm({
 
     setSaving(true);
     setError(null);
+    group?.setState({ saving: true });
 
     try {
+      // The other parts of the page (skills, ID number, privacy) save first,
+      // so pressing the one Save button never loses them.
+      if (group) {
+        const otherError = await group.runSteps();
+        if (otherError) {
+          group.setState({ error: otherError });
+          setSaving(false);
+          return;
+        }
+      }
       let nextPhotoUrl = photoUrl;
 
       if (photoFile) {
@@ -210,7 +230,7 @@ export default function OnboardingForm({
         // comes from this map (validated MIME -> extension), never from the
         // user-supplied filename.
         const ext = AVATAR_MIME_EXT[photoFile.type];
-        if (!ext) throw new Error("Photo must be a JPEG, PNG, or WebP image.");
+        if (!ext) throw new Error("Photo must be a JPEG, PNG or WebP image. Try choosing it again.");
         if (photoFile.size > MAX_AVATAR) {
           throw new Error("Photo must be under 5 MB.");
         }
@@ -304,7 +324,9 @@ export default function OnboardingForm({
       // keep access after graduation. Supabase emails a confirmation link to
       // the new address; their verified-student status stays on the same
       // account.
-      if (isCollegeEmail && personalEmail.trim()) {
+      // Only when the address is new: an edit that leaves it alone must not
+      // send another confirmation link.
+      if (isCollegeEmail && personalEmail.trim() && (!editing || personalEmail.trim() !== initialPersonalEmail.trim())) {
         const { error: emailErr } = await supabase.auth.updateUser({
           email: personalEmail.trim(),
         });
@@ -314,17 +336,26 @@ export default function OnboardingForm({
             `Profile saved, but we couldn't send the confirmation to your personal email: ${emailErr.message}`
           );
         }
+        group?.setState({ ok: true });
         setDone(true);
         setSaving(false);
         return;
       }
 
+      if (editing) {
+        // Stay on the page: the member may want to keep editing.
+        setPhotoFile(null);
+        setSaving(false);
+        group?.setState({ ok: true });
+        router.refresh();
+        return;
+      }
       router.push(redirectTo);
       router.refresh();
     } catch (err) {
-      setError(
-        said(err) ?? "Could not save. Please try again."
-      );
+      const message = said(err) ?? "Could not save. Please try again.";
+      setError(message);
+      group?.setState({ error: message });
       setSaving(false);
     }
   };
@@ -364,7 +395,7 @@ export default function OnboardingForm({
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+    <form id={group?.formId} onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
       {/* Type toggle — hidden for college-email users (always verified students)
           and for profiles that are already set up (type is locked). */}
       {typeLocked ? (
@@ -458,11 +489,11 @@ export default function OnboardingForm({
           <div className="mt-2 flex items-center">
             <label
               htmlFor="onboarding-photo-upload"
-              className="mr-3 cursor-pointer rounded-lg border border-gold/40 bg-ivory-dim/60 px-3 py-1.5 font-sans text-xs uppercase tracking-[0.12em] text-ink"
+              className="mr-3 inline-flex min-h-11 cursor-pointer items-center rounded-lg border border-gold/40 bg-ivory-dim/60 px-4 font-sans text-sm font-semibold text-ink"
             >
               {photoUrl ? "Change photo" : "Choose file"}
             </label>
-            <span className="text-xs text-ink/70">
+            <span className="text-sm text-ink/75">
               {photoFile
                 ? photoFile.name
                 : photoUrl
@@ -473,34 +504,36 @@ export default function OnboardingForm({
           <input
             id="onboarding-photo-upload"
             type="file"
-            accept="image/*"
+            accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
             className="sr-only"
-            onChange={(e) => {
-              const f = e.target.files?.[0] ?? null;
+            onChange={async (e) => {
+              const input = e.target;
+              const f = input.files?.[0] ?? null;
               clearError("photo");
               if (!f) return;
-              if (!AVATAR_MIME_EXT[f.type]) {
+              // Any photo straight off a phone (HEIC, 10 MB and up) is drawn
+              // again here at 1024 px and saved as a fresh JPEG or WebP, which
+              // also leaves its location and camera data (EXIF) behind.
+              try {
+                const blob = await resizeImage(f, 1024, 0.85);
+                if (!AVATAR_MIME_EXT[blob.type] || blob.size > MAX_AVATAR) throw new Error("bad output");
+                const ext = AVATAR_MIME_EXT[blob.type];
+                const file = new File([blob], `avatar.${ext}`, { type: blob.type });
+                setPhotoFile(file);
+                setPhotoUrl(URL.createObjectURL(file));
+              } catch {
                 setErrors((p) => ({
                   ...p,
-                  photo: "Photo must be a JPEG, PNG, or WebP image.",
+                  photo:
+                    "This browser couldn't open that photo. Try a JPEG or PNG, or take a screenshot of it and choose that.",
                 }));
-                e.target.value = "";
-                return;
+              } finally {
+                input.value = "";
               }
-              if (f.size > MAX_AVATAR) {
-                setErrors((p) => ({
-                  ...p,
-                  photo: "Photo must be under 5 MB.",
-                }));
-                e.target.value = "";
-                return;
-              }
-              setPhotoFile(f);
-              setPhotoUrl(URL.createObjectURL(f));
             }}
           />
           {errors.photo && (
-            <p className="mt-1 font-sans text-xs text-oxblood">{errors.photo}</p>
+            <p className="mt-1 font-sans text-sm text-oxblood">{errors.photo}</p>
           )}
         </div>
       </div>
@@ -805,16 +838,16 @@ export default function OnboardingForm({
         </p>
       )}
 
-      <div className="flex items-center gap-4">
+      <div className={`flex items-center gap-4 ${editing && group ? "hidden" : ""}`}>
         <button
           type="submit"
           disabled={saving}
           className="inline-flex items-center justify-center rounded-sm bg-oxblood px-8 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
         >
-          {saving ? "Saving…" : "Finish"}
+          {saving ? "Saving…" : editing ? "Save changes" : "Finish"}
         </button>
-        {!isStudent && (
-          <p className="font-sans text-xs text-ink/70">
+        {!isStudent && !editing && initial?.verification_status !== "verified" && (
+          <p className="font-sans text-sm text-ink/75">
             You&rsquo;ll be reviewed before appearing in the directory.
           </p>
         )}
@@ -842,7 +875,7 @@ function Field({
       </span>
       <div className="mt-2">{children}</div>
       {error && (
-        <p className="mt-1.5 font-sans text-xs text-oxblood">{error}</p>
+        <p className="mt-1.5 font-sans text-sm text-oxblood">{error}</p>
       )}
     </label>
   );
