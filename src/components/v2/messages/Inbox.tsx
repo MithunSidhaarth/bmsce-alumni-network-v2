@@ -94,7 +94,7 @@ export default function Inbox({ rows, meId, verified }: { rows: InboxRow[]; meId
                     <span className={`truncate text-[0.9375rem] ${r.unread ? "font-bold" : "font-semibold"}`}>
                       {r.other_name ?? "Member"}
                     </span>
-                    <time dateTime={r.last_message_at} className="shrink-0 text-xs text-ink/70">
+                    <time dateTime={r.last_message_at} className="shrink-0 text-xs text-ink/70" suppressHydrationWarning>
                       {timeAgo(r.last_message_at)}
                     </time>
                   </span>
