@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef } from "react";
+import Link from "next/link";
 import { useLazyGsap } from "@/lib/useLazyGsap";
 
 /**
@@ -55,7 +56,7 @@ export default function VelocityMarquee({ items }: { items: string[] }) {
         ))}
       </div>
       <p className="sr-only">
-        Chapters in {items.join(", ")}. <a href="/chapters">See all chapters</a>.
+        Chapters in {items.join(", ")}. <Link href="/chapters">See all chapters</Link>.
       </p>
     </div>
   );

@@ -288,14 +288,14 @@ export default function AppChrome({ me }: { me: Me }) {
         </form>
 
         <div className="ml-auto flex items-center gap-1">
-          <Link href="/search" aria-label="Search people and posts" className="flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink md:hidden">
+          <Link href="/search" aria-label="Search people and posts" className="flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink md:hidden">
             <Icon name="search" />
           </Link>
-          <ThemeToggle className="flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink" />
+          <ThemeToggle className="flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink" />
           <Link
             href="/notifications"
             aria-label={`Notifications${unreadNotes ? `, ${unreadNotes} unread` : ""}`}
-            className="relative flex h-10 w-10 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
+            className="relative flex h-11 w-11 items-center justify-center rounded-full text-ink/75 hover:bg-ink/[0.06] hover:text-ink"
           >
             <Icon name="bell" />
             <Badge n={unreadNotes} className="absolute right-0.5 top-0.5" />
