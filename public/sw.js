@@ -35,10 +35,15 @@ self.addEventListener("notificationclick", (event) => {
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       for (const client of windows) {
-        if ("focus" in client) {
+        if (!("focus" in client)) continue;
+        try {
           await client.focus();
+          // navigate() rejects for a window this worker does not control
+          // (e.g. opened before it was installed); fall back to a new window.
           if ("navigate" in client) await client.navigate(target.href);
           return;
+        } catch {
+          break;
         }
       }
       await self.clients.openWindow(target.href);
