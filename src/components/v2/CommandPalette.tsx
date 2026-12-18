@@ -15,11 +15,14 @@ const PAGES: Row[] = [
   ["Chapters", "/chapters", "City and region communities"],
   ["Messages", "/messages", "Your conversations"],
   ["Events", "/events", "What is coming up"],
+  ["Alumni Day", "/alumni-day", "The day the Network comes home"],
+  ["Gallery", "/gallery", "Photographs from the Network"],
+  ["Give back", "/give-back", "Support students and the college"],
   ["Blog & Insights", "/blog", "Articles"],
-  ["The Wall", "/noticeboard", "The noticeboard"],
+  ["The Wall", "/noticeboard", "Photos and notices"],
   ["Campus map", "/campus", "Find your way around"],
   ["Notifications", "/notifications", "What you missed"],
-  ["Your profile", "/profile", "Your ID card and posts"],
+  ["Your profile", "/profile", "Your profile card and posts"],
   ["Settings and privacy", "/profile/edit", "Edit your details"],
 ].map(([title, href, sub]) => ({ title, href, sub, group: "Go to" }));
 

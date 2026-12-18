@@ -56,7 +56,7 @@ export default function ComingSoon({
                 </p>
                 <a
                   href={mailto}
-                  className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                  className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-sm font-medium text-ivory transition-colors hover:bg-maroon"
                 >
                   Email the alumni office
                 </a>
@@ -75,7 +75,7 @@ export default function ComingSoon({
               <div className="mt-10 flex flex-wrap gap-x-8 gap-y-3">
                 <Link
                   href="/about"
-                  className="group inline-flex min-h-11 items-center font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood"
+                  className="group inline-flex min-h-11 items-center font-sans text-sm font-medium text-oxblood"
                 >
                   <span className="border-b border-gold pb-1 transition-colors group-hover:border-oxblood">
                     About the college
@@ -83,7 +83,7 @@ export default function ComingSoon({
                 </Link>
                 <Link
                   href="/directory"
-                  className="group inline-flex min-h-11 items-center font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood"
+                  className="group inline-flex min-h-11 items-center font-sans text-sm font-medium text-oxblood"
                 >
                   <span className="border-b border-gold pb-1 transition-colors group-hover:border-oxblood">
                     Browse the directory

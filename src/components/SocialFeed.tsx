@@ -38,7 +38,7 @@ export default function SocialFeed({ posts }: { posts: SocialPost[] }) {
           <button
             type="button"
             onClick={() => setVisible((v) => v + PAGE)}
-            className="inline-flex items-center justify-center rounded-sm border border-gold/50 px-8 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood transition-colors hover:border-oxblood hover:bg-oxblood hover:text-ivory"
+            className="inline-flex items-center justify-center rounded-sm border border-gold/50 px-8 py-3 font-sans text-sm font-medium text-oxblood transition-colors hover:border-oxblood hover:bg-oxblood hover:text-ivory"
           >
             Load more ({posts.length - visible} left)
           </button>

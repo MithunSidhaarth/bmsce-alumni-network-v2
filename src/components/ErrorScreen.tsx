@@ -34,14 +34,14 @@ export default function ErrorScreen({
                 <button
                   type="button"
                   onClick={reset}
-                  className="rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                  className="rounded-sm bg-oxblood px-7 py-3 font-sans text-sm font-medium text-ivory transition-colors hover:bg-maroon"
                 >
                   Try again
                 </button>
               )}
               <Link
                 href="/"
-                className="group inline-flex min-h-11 items-center font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood"
+                className="group inline-flex min-h-11 items-center font-sans text-sm font-medium text-oxblood"
               >
                 <span className="border-b border-gold pb-1 transition-colors group-hover:border-oxblood">
                   Back home

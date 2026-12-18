@@ -154,7 +154,7 @@ export default function AuthMenu({ variant = "desktop" }: { variant?: "desktop" 
             <li>
               <button
                 onClick={signOut}
-                className="block w-full px-4 py-2.5 text-left font-sans text-[12px] font-medium uppercase tracking-[0.1em] text-oxblood transition-colors hover:bg-gold/10 hover:text-oxblood"
+                className="block w-full px-4 py-2.5 text-left font-sans text-sm font-medium text-oxblood transition-colors hover:bg-gold/10 hover:text-oxblood"
               >
                 Sign out
               </button>
@@ -180,7 +180,7 @@ function MenuLink({
       <Link
         href={href}
         onClick={onClick}
-        className="block px-4 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.1em] text-ink/75 transition-colors hover:bg-gold/10 hover:text-oxblood"
+        className="block px-4 py-2.5 font-sans text-sm font-medium text-ink/75 transition-colors hover:bg-gold/10 hover:text-oxblood"
       >
         {children}
       </Link>

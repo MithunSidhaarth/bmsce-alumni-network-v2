@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import Link from "next/link";
-import { gsap } from "@/lib/gsap";
-import { motionOK } from "@/lib/motion";
+import { useLazyGsap } from "@/lib/useLazyGsap";
 import Icon from "../Icon";
 
 /**
@@ -14,15 +13,14 @@ export default function BigCta({ cta }: { cta: { href: string; label: string } }
   const root = useRef<HTMLElement | null>(null);
   const magnet = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!motionOK() || !root.current) return;
+  useLazyGsap(root, ({ gsap }, sectionEl) => {
     const ctx = gsap.context(() => {
       // The ink sweeps across once, when the section comes into view. It plays
       // through on its own, so the headline can never be left half drawn.
       gsap.fromTo(
         ".cta-fill",
         { backgroundPositionX: "100%" },
-        { backgroundPositionX: "0%", duration: 0.9, ease: "power2.out", stagger: 0.22, scrollTrigger: { trigger: root.current, start: "top 82%", once: true } }
+        { backgroundPositionX: "0%", duration: 0.9, ease: "power2.out", stagger: 0.22, scrollTrigger: { trigger: sectionEl, start: "top 82%", once: true } }
       );
     }, root);
 
@@ -41,7 +39,7 @@ export default function BigCta({ cta }: { cta: { href: string; label: string } }
       ctx.revert();
       window.removeEventListener("pointermove", move);
     };
-  }, []);
+  });
 
   // Ink for the left half of the gradient, a faint outline tone for the right;
   // sliding the background reveals the ink from left to right. The faint start

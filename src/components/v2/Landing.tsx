@@ -65,10 +65,6 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
 
   return (
     <>
-      {/* If scripts never run, nothing stays hidden waiting for an entrance. */}
-      <noscript>
-        <style>{`.hero-pre{visibility:visible!important}`}</style>
-      </noscript>
       <HeroDesk
         prints={HERO}
         cta={cta}
