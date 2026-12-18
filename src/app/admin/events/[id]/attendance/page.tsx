@@ -4,6 +4,18 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { clockTime, dayDate } from "@/lib/format";
 import type { AdminAttendee } from "@/lib/eventCheckin";
+import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
+import { deleteEventPhoto, setEventPhotoHidden } from "../../photoActions";
+
+type AdminPhoto = {
+  id: string;
+  thumbnail_url: string;
+  image_url: string;
+  caption: string | null;
+  hidden: boolean;
+  uploaded_at: string;
+  uploader: { full_name: string | null } | null;
+};
 
 export const metadata: Metadata = {
   title: "Admin · Attendance: BMSCE Alumni Network",
@@ -27,6 +39,14 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
 
   const { data, error } = await supabase.rpc("admin_event_attendance", { p_event: id });
   const rows = (Array.isArray(data) ? data : []) as AdminAttendee[];
+  const { data: photoRows } = await supabase
+    .from("gallery_photos")
+    .select("id, thumbnail_url, image_url, caption, hidden, uploaded_at, uploader:profiles!gallery_photos_uploaded_by_fkey(full_name)")
+    .eq("event_id", id)
+    .eq("source", "member")
+    .order("uploaded_at", { ascending: false })
+    .returns<AdminPhoto[]>();
+  const photos = photoRows ?? [];
 
   return (
     <>
@@ -42,7 +62,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
         <div className="flex items-center gap-4">
           <p className="text-right">
             <span className="block font-display text-4xl font-extrabold leading-none">{rows.length}</span>
-            <span className="label-mono text-ink/60">checked in</span>
+            <span className="label-mono text-ink/75">checked in</span>
           </p>
           <a href={`/admin/events/${id}/attendance/csv`} className="btn btn-sm" download>
             Download CSV
@@ -73,7 +93,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
             <tbody className="divide-y divide-ink/10">
               {rows.map((r, i) => (
                 <tr key={r.member_id}>
-                  <td className="px-4 py-2.5 text-ink/50">{i + 1}</td>
+                  <td className="px-4 py-2.5 text-ink/75">{i + 1}</td>
                   <td className="px-4 py-2.5 font-semibold">
                     <Link href={`/p/${r.member_id}`} className="hover:underline">{r.full_name || "—"}</Link>
                   </td>
@@ -88,6 +108,38 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
           </table>
         </div>
       )}
+
+      <section className="mt-12 border-t border-ink/15 pt-8">
+        <h2 className="font-display text-2xl text-ink">Photos from members ({photos.length})</h2>
+        <p className="mt-1 text-sm text-ink/75">
+          Hidden photos are seen by admins only. Deleting removes the files too.
+        </p>
+        {photos.length === 0 ? (
+          <p className="mt-4 text-sm text-ink/75">None yet.</p>
+        ) : (
+          <ul className="mt-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+            {photos.map((p) => (
+              <li key={p.id} className="keep-day rounded-box border border-ink/15 bg-white p-2 text-[#212529]">
+                <a href={p.image_url} target="_blank" rel="noopener noreferrer" className="block aspect-square overflow-hidden rounded-md bg-[#f3f5f8]">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.thumbnail_url} alt={p.caption ?? ""} loading="lazy" className={`h-full w-full object-cover ${p.hidden ? "grayscale" : ""}`} />
+                </a>
+                <p className="mt-2 text-xs font-semibold">{p.uploader?.full_name || "A member"}</p>
+                {p.caption && <p className="mt-0.5 line-clamp-2 text-xs">{p.caption}</p>}
+                {p.hidden && <p className="mt-1 text-xs font-semibold text-[#c8312c]">Hidden</p>}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <AdminForm action={setEventPhotoHidden} hidden={{ id: p.id, event: id, hidden: !p.hidden }}>
+                    <Submit className="btn btn-ghost btn-sm">{p.hidden ? "Show" : "Hide"}</Submit>
+                  </AdminForm>
+                  <AdminForm action={deleteEventPhoto} hidden={{ id: p.id, event: id }}>
+                    <Submit className="btn btn-danger btn-sm" confirm="Delete this photo for good?">Delete</Submit>
+                  </AdminForm>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   );
 }
