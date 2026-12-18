@@ -48,16 +48,21 @@ const TESTIMONIALS: Testimonial[] = [
   },
 ];
 
-// The letters are real quotes from members, kept exactly as given.
-// They are shown as notes pinned to the page, each signed in handwriting.
+// The letters are real quotes from members, kept exactly as given. They are
+// shown as a small pile of letters, one on top at a time.
 export default function Testimonials() {
   return (
-    <section aria-labelledby="letters-title" className="border-t border-ink/10">
-      <div className="mx-auto max-w-7xl px-5 py-20 md:px-10 md:py-28">
-        <p className="label-mono text-tangerine">In their words</p>
-        <h2 id="letters-title" className="mt-4 max-w-2xl font-display text-[clamp(2.2rem,6vw,4rem)] leading-[0.95]">
-          Why alumni <span className="serif-accent hl">stay</span> connected.
-        </h2>
+    <section aria-labelledby="letters-title" className="overflow-hidden border-t border-ink/10">
+      <div className="mx-auto grid max-w-7xl gap-12 px-5 py-20 md:px-10 md:py-28 lg:grid-cols-[0.75fr_1.25fr] lg:gap-16">
+        <div className="lg:pt-6">
+          <p className="label-mono text-tangerine">In their words</p>
+          <h2 id="letters-title" className="mt-4 max-w-md font-display text-[clamp(2.2rem,6vw,4rem)] leading-[0.95]">
+            What the Network <span className="serif-accent hl">did for them</span>.
+          </h2>
+          <p className="mt-5 max-w-sm text-lg leading-relaxed text-ink/80">
+            Members wrote these in their own words. We print them as they were given to us.
+          </p>
+        </div>
         <TestimonialCarousel
           items={TESTIMONIALS.map((t) => ({
             quote: t.quote,
@@ -65,7 +70,8 @@ export default function Testimonials() {
             batch: t.batch,
             dept: t.dept,
             passedAway: t.passedAway,
-            tilt: `${((seeded(t.name) - 0.5) * 3.4).toFixed(2)}deg`,
+            initials: t.initials,
+            tilt: `${((seeded(t.name) - 0.5) * 1.6).toFixed(2)}deg`,
           }))}
         />
       </div>

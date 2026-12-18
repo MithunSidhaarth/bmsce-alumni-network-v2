@@ -1432,6 +1432,90 @@ html[data-theme="night"] .auth-btn:hover:not(:disabled) { border-color: #ffffff;
 footer:hover .foot-glow { opacity: 1; }
 
 
+/* ---- Home: notable alumni (na-) ---------------------------------------- */
+/* A print for an alum with no portrait: their initials, set like a letterpress
+   card. Dusk Purple on near-white is 13:1. */
+.na-monogram {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+  color: #2f2543;
+  background: radial-gradient(120% 90% at 50% 0%, #ffffff, #f3f5f8 72%);
+  box-shadow: inset 0 0 0 0.5rem #ffffff, inset 0 0 0 calc(0.5rem + 1px) rgb(47 37 67 / 0.3);
+}
+.na-monogram-letters {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-size: 4.75rem;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  font-variation-settings: "opsz" 144;
+}
+.na-monogram-pair { font-size: 2.9rem; }
+.na-monogram-rule {
+  width: 2.25rem;
+  height: 2px;
+  background: #c8312c;
+}
+/* In memoriam: no tilt, no tape, a quiet greyscale portrait. */
+.na-memoriam .na-photo { filter: grayscale(0.9); }
+.na-track:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: -2px;
+}
+
+/* ---- Home: member letters (tm-) ----------------------------------------- */
+/* Every letter shares one grid cell, so the pile is as tall as the longest. */
+.tm-stack { display: grid; }
+.tm-slide {
+  grid-area: 1 / 1;
+  transform: rotate(var(--tilt, 0deg));
+  transition: opacity 0.45s var(--ease-settle) 0.05s, transform 0.55s var(--ease-settle), visibility 0s;
+}
+.tm-slide[data-active="false"] {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(0.75rem) rotate(-1deg);
+  transition: opacity 0.3s ease, transform 0.45s var(--ease-settle), visibility 0s linear 0.45s;
+}
+/* The red margin line of an exam sheet. */
+.tm-slide::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.5rem;
+  width: 1.5px;
+  background: rgb(200 49 44 / 0.35);
+  pointer-events: none;
+}
+.tm-mark {
+  display: block;
+  height: 2.25rem;
+  font-size: 4.5rem;
+  line-height: 0.9;
+}
+/* Two letters underneath, just showing at the edges. */
+.tm-under {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.tm-under-1 { transform: translate(-0.35rem, 0.6rem) rotate(-2.2deg); }
+.tm-under-2 { transform: translate(0.45rem, 0.9rem) rotate(1.6deg); opacity: 0.92; }
+@media (min-width: 640px) {
+  .tm-slide::before { left: 3rem; }
+}
+/* No scripts: list every letter, one under another. */
+@media (scripting: none) {
+  .tm-stack { display: flex; flex-direction: column; gap: 2.5rem; }
+  .tm-slide[data-active="false"] { opacity: 1; visibility: visible; transform: none; }
+  .tm-under,
+  .tm-controls { display: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tw-caret, .autofill-typing, .pulse-dot, .marquee-track, .steps-line::after { animation: none; }
 }

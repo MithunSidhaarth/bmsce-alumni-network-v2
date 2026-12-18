@@ -12,7 +12,7 @@ export type NotableAlum = {
   passedAway?: string;
   /** For a joint entry: each person's own branch and batch. */
   members?: { name: string; dept?: string; batch?: string; passedAway?: string }[];
-  /** Portrait in /public. Alumni without one are not shown yet. */
+  /** Portrait in /public. Alumni without one get a monogram card. */
   photo?: string;
   /** A short summary, shown on the Notable Alumni page. */
   bio?: string;

@@ -5,9 +5,9 @@ import NotableAlumni from "@/components/v2/landing/NotableAlumni";
 import JsonLd, { personListLd } from "@/lib/seo";
 import { notableAlumni } from "@/data/notableAlumni";
 
-// Only the alumni the page actually shows, so the markup and the page
-// can never disagree.
-const shown = notableAlumni.filter((p) => p.photo);
+// Everyone the page shows (those without a portrait get a monogram card),
+// so the markup and the page never disagree.
+const shown = notableAlumni;
 
 export const metadata: Metadata = {
   title: "Notable Alumni: BMSCE Alumni Network",
