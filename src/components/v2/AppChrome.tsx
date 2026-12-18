@@ -12,6 +12,7 @@ import CommandPalette from "./CommandPalette";
 import Icon, { type IconName } from "./Icon";
 import Presence from "./Presence";
 import ThemeToggle from "./ThemeToggle";
+import { useMenuKeys } from "./useMenuKeys";
 import { useSiteFlags } from "@/components/SiteFlags";
 
 type Item = { label: string; short?: string; href: string; icon: IconName; match: string[] };
@@ -120,6 +121,9 @@ export default function AppChrome({ me }: { me: Me }) {
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useMenuKeys(menuRef, menuOpen, closeMenu);
 
   useEffect(() => {
     if (!menuOpen) return;
