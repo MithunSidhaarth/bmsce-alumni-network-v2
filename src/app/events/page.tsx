@@ -271,7 +271,7 @@ function EventCard({
             // eslint-disable-next-line @next/next/no-img-element
             <img src={event.cover_image_url} alt={`Poster for ${event.title}`} loading="lazy" className="h-full w-full object-cover" />
           ) : (
-            <p className="flex h-full items-end break-words p-4 font-display text-[1.55rem] font-extrabold leading-[0.95] text-lime [overflow-wrap:anywhere]" aria-hidden="true">
+            <p className="flex h-full items-end break-words p-4 font-display text-[1.55rem] font-extrabold leading-[0.95] text-white [overflow-wrap:anywhere]" aria-hidden="true">
               {event.title}
             </p>
           )}

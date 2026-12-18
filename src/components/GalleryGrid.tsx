@@ -122,11 +122,11 @@ export default function GalleryGrid({
               {photo.caption && (
                 <div
                   aria-hidden="true"
-                  className={`absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ink/85 via-ink/10 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 md:p-4 ${
+                  className={`absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-brand-ink/85 via-brand-ink/10 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 md:p-4 ${
                     big ? "[@media(hover:none)]:opacity-100" : ""
                   }`}
                 >
-                  <p className={`line-clamp-2 font-display italic leading-snug text-ivory ${big ? "text-base md:text-lg" : "text-sm"}`}>
+                  <p className={`line-clamp-2 font-display italic leading-snug text-white ${big ? "text-base md:text-lg" : "text-sm"}`}>
                     {photo.caption}
                   </p>
                 </div>
