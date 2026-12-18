@@ -38,7 +38,7 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
   if (!docs.length) {
     if (collegeEmail) return null;
     return (
-      <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-cloud/70 px-3 py-1.5 font-sans text-xs text-ink/70">
+      <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-cloud px-3 py-1.5 font-sans text-xs text-ink/70">
         <Icon name="clock" className="h-3.5 w-3.5" /> No proof uploaded yet
       </p>
     );
@@ -92,7 +92,7 @@ function MethodBadge({ method }: { method?: Method }) {
     <span className="mt-2 inline-flex flex-wrap items-center gap-1.5">
       <span
         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${
-          isEmail ? "bg-pin/10 text-pin" : "bg-blue/10 text-blue"
+          isEmail ? "bg-pin/10 text-pin" : "bg-blue/5 text-blue"
         }`}
       >
         {METHOD_LABEL[method.provider] ?? method.provider}
