@@ -9,10 +9,9 @@ const MEMBER_PATHS = [
   "/onboarding",
   "/auth",
   "/careers/my-postings",
-  // Sign-in-only pages: the member directory, member share pages, messages
-  // and notifications. (/p/ pages also send noindex themselves.)
+  // Sign-in-only pages. (/p/ is left crawlable on purpose: those pages send
+  // noindex, which a crawler only sees if it may fetch them.)
   "/directory",
-  "/p/",
   "/messages",
   "/notifications",
 ];
