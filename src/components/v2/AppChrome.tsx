@@ -31,14 +31,14 @@ function isActive(pathname: string, item: Item) {
   return item.match.some((m) => (m === "/" ? pathname === "/" : pathname.startsWith(m)));
 }
 
-function Badge({ n, className = "" }: { n: number; className?: string }) {
+function Badge({ n, className = "", label = "unread" }: { n: number; className?: string; label?: string }) {
   if (n <= 0) return null;
   return (
     <span
       className={`inline-flex h-[1.15rem] min-w-[1.15rem] items-center justify-center rounded-full bg-tangerine px-1 font-mono text-xs font-medium leading-none text-white ${className}`}
     >
       {n > 99 ? "99+" : n}
-      <span className="sr-only"> unread</span>
+      <span className="sr-only"> {label}</span>
     </span>
   );
 }
@@ -48,6 +48,7 @@ export default function AppChrome({ me }: { me: Me }) {
   const router = useRouter();
   const [unreadDm, setUnreadDm] = useState(0);
   const [unreadNotes, setUnreadNotes] = useState(0);
+  const [pendingReview, setPendingReview] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const isAdmin = me.role === "admin";
@@ -56,16 +57,21 @@ export default function AppChrome({ me }: { me: Me }) {
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
-    const [dm, notes] = await Promise.all([
+    const [dm, notes, pending] = await Promise.all([
       supabase.rpc("dm_unread_count"),
       supabase
         .from("notifications")
         .select("id", { count: "exact", head: true })
         .is("read_at", null),
+      // Admins only: members waiting in the verification queue.
+      isAdmin
+        ? supabase.from("profiles").select("id", { count: "exact", head: true }).eq("verification_status", "unverified")
+        : Promise.resolve(null),
     ]);
     if (!dm.error) setUnreadDm(Number(dm.data ?? 0));
     if (!notes.error) setUnreadNotes(notes.count ?? 0);
-  }, []);
+    if (pending && !pending.error) setPendingReview(pending.count ?? 0);
+  }, [isAdmin]);
 
   // Counts: once on load, again on every navigation, and live over Realtime.
   useEffect(() => {
@@ -208,8 +214,12 @@ export default function AppChrome({ me }: { me: Me }) {
               pathname.startsWith("/admin") ? "bg-ink text-ivory" : "text-ink/70 hover:border-ink hover:text-ink"
             }`}
           >
-            <Icon name="shield" />
+            <span className="relative">
+              <Icon name="shield" />
+              <Badge n={pendingReview} label="waiting for verification" className="absolute -right-2 -top-2 rail:hidden" />
+            </span>
             <span className="hidden rail:block">Admin console</span>
+            <Badge n={pendingReview} label="waiting for verification" className="ml-auto hidden rail:inline-flex" />
           </Link>
         )}
       </nav>
@@ -310,6 +320,7 @@ export default function AppChrome({ me }: { me: Me }) {
                   <Link href="/admin" role="menuitem" className="flex items-center gap-3 rounded px-3 py-2 text-sm hover:bg-ink/[0.06]">
                     <Icon name="shield" className="h-4 w-4 text-ink/70" />
                     Admin console
+                    <Badge n={pendingReview} label="waiting for verification" className="ml-auto" />
                   </Link>
                 )}
                 <button
