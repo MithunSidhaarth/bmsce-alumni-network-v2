@@ -40,7 +40,7 @@ export default async function MentorshipPage() {
 
   // Real mentors: opted in, verified alumni.
   const { data: mentorRows } = await supabase
-    .from("profiles")
+    .from("member_directory")
     .select(
       "id, full_name, job_title, company, graduation_year, branch, mentor_expertise, mentor_industries, mentor_bio, mentor_availability, photo_url"
     )

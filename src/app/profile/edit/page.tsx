@@ -9,6 +9,7 @@ import ProfileSettings from "@/components/v2/ProfileSettings";
 import DigestToggle from "@/components/v2/DigestToggle";
 import { createClient } from "@/lib/supabase/server";
 import { PROFILE_COLUMNS, type Profile, type EducationEntry } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Edit profile: BMSCE Alumni Network",
@@ -24,10 +25,9 @@ export default async function EditProfilePage() {
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   const { data: contact } = await supabase

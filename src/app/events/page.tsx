@@ -11,6 +11,7 @@ import TearOffRsvp from "./TearOffRsvp";
 import { createClient } from "@/lib/supabase/server";
 import { safeUrl } from "@/lib/url";
 import type { EventRow, SocialPost } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/events" },
@@ -67,10 +68,9 @@ export default async function EventsPage() {
   let userCountry = "";
   let userState = "";
   if (user) {
-    const { data: me } = await supabase
-      .from("profiles")
-      .select("verification_status, country, state")
+    const { data: me } = await profileRows(supabase)
       .eq("id", user.id)
+      .select("verification_status, country, state")
       .single();
     canRsvp = me?.verification_status === "verified";
     userCountry = (me?.country ?? "").trim().toLowerCase();

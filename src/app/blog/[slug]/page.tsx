@@ -66,7 +66,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
       .limit(3),
     // The author's member profile is only readable by signed-in members.
     article.author_id && me
-      ? supabase.from("profiles").select("id, full_name, photo_url, job_title, company, graduation_year").eq("id", article.author_id).maybeSingle()
+      ? supabase.from("member_directory").select("id, full_name, photo_url, job_title, company, graduation_year").eq("id", article.author_id).maybeSingle()
       : Promise.resolve({ data: null }),
   ]);
   const more = (related ?? []) as ArticleCard[];

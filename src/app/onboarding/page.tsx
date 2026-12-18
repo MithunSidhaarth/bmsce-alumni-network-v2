@@ -10,6 +10,7 @@ import { isAllowedPhotoUrl } from "@/lib/url";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { safeNextPath } from "@/lib/nav";
 import { getVerificationState, verifyPath } from "@/lib/verification";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -37,10 +38,9 @@ export default async function OnboardingPage({
 
   if (!user) redirect(next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   // The verification step (LinkedIn or a document) comes right after the

@@ -75,16 +75,28 @@ export default async function ChapterPage({
   const chapter = row as Chapter | null;
   if (!chapter) notFound();
 
+  // Members' work line comes from member_directory, masked by each member's
+  // own switches in the database (the base table no longer serves it).
   const { data: memberRows } = verified
     ? await supabase
         .from("chapter_members")
-        .select("role, status, profile:profiles(id, full_name, photo_url, user_type, graduation_year, company, job_title, privacy)")
+        .select("role, status, profile_id")
         .eq("chapter_id", chapter.id)
         .order("role", { ascending: false })
         .order("created_at")
     : { data: [] };
-  const members = ((memberRows ?? []) as unknown as (Omit<MemberRow, "profile"> & { profile: MemberRow["profile"] | MemberRow["profile"][] })[])
-    .map((m) => ({ ...m, profile: Array.isArray(m.profile) ? (m.profile[0] ?? null) : m.profile }))
+  const memberIds = ((memberRows ?? []) as unknown as { profile_id: string }[]).map((m) => m.profile_id);
+  const { data: memberProfiles } = memberIds.length
+    ? await supabase
+        .from("member_directory")
+        .select("id, full_name, photo_url, user_type, graduation_year, company, job_title, privacy")
+        .in("id", memberIds)
+    : { data: [] };
+  const profileById = new Map(
+    ((memberProfiles ?? []) as unknown as NonNullable<MemberRow["profile"]>[]).map((p) => [p.id, p] as const)
+  );
+  const members = ((memberRows ?? []) as unknown as { role: MemberRow["role"]; status: MemberRow["status"]; profile_id: string }[])
+    .map((m) => ({ role: m.role, status: m.status, profile: profileById.get(m.profile_id) ?? null }))
     .filter((m) => m.profile);
   const active = members.filter((m) => m.status === "active");
   const pending = members.filter((m) => m.status === "pending");

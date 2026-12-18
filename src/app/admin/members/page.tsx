@@ -6,6 +6,7 @@ import { setMemberBanned, setMemberRole, setMemberSuspended, updateMemberDetails
 import { requireAdmin } from "@/lib/me";
 import { BRANCHES } from "@/lib/constants";
 import { shortDate } from "@/lib/format";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = { title: "Members · Admin" };
 export const dynamic = "force-dynamic";
@@ -46,12 +47,8 @@ export default async function MembersAdmin({
     ids = (data ?? []).map((r) => r.profile_id);
   }
 
-  let query = supabase
-    .from("profiles")
-    .select(
-      "id, full_name, user_type, role, verification_status, graduation_year, branch, current_city, company, job_title, suspended_at, suspended_reason, banned_at, created_at, last_seen_at",
-      { count: "exact" }
-    )
+  // Admin read of every column, through profile_rows() (migration 0056).
+  let query = profileRows(supabase, { count: "exact" })
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE, page * PAGE - 1);
   if (q) query = query.or(`full_name.ilike.%${q}%,company.ilike.%${q}%`);
@@ -63,8 +60,10 @@ export default async function MembersAdmin({
   if (/^(19|20)\d\d$/.test(sp.batch ?? "")) query = query.eq("graduation_year", Number(sp.batch));
   if (ids) query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
 
-  const { data, count, error } = await query;
-  const rows = (data ?? []) as Row[];
+  const { data, count, error } = await query.select(
+    "id, full_name, user_type, role, verification_status, graduation_year, branch, current_city, company, job_title, suspended_at, suspended_reason, banned_at, created_at, last_seen_at"
+  );
+  const rows = (data ?? []) as unknown as Row[];
   const total = count ?? 0;
   const qs = (patch: Record<string, string | undefined>) => {
     const next = { ...sp, ...patch };

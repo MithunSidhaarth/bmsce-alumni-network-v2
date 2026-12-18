@@ -24,10 +24,13 @@ export default async function SearchPage({ searchParams }: { searchParams: Promi
 
   const [people, posts] = ready
     ? await Promise.all([
+        // member_directory masks work and city by each member's switches, so
+        // a hidden value is neither matched nor shown.
         supabase
-          .from("profiles")
+          .from("member_directory")
           .select("id, full_name, photo_url, user_type, graduation_year, branch, company, job_title, current_city, privacy")
           .eq("verification_status", "verified")
+          .is("suspended_at", null)
           .or(`full_name.ilike.%${like}%,company.ilike.%${like}%,job_title.ilike.%${like}%,current_city.ilike.%${like}%`)
           .limit(30),
         listPosts(supabase, { scope: "feed", q, limit: 15 }).catch(() => []),

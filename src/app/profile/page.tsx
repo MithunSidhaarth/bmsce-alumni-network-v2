@@ -13,6 +13,7 @@ import VerifyLinkedIn from "./VerifyLinkedIn";
 import IdCard from "@/components/v2/IdCard";
 import { deptLine, idLines, classOf } from "@/lib/dept";
 import ProofUploader from "@/components/v2/ProofUploader";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "My profile: BMSCE Alumni Network",
@@ -28,10 +29,9 @@ export default async function ProfilePage() {
 
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   if (!profile || !profile.onboarded) redirect("/onboarding");

@@ -16,6 +16,7 @@ import { rateLimit } from "@/lib/rateLimit";
 import { getCareersEnabled } from "@/lib/settings";
 import { safeUrl } from "@/lib/url";
 import type { EducationEntry, Privacy, Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Member profile: BMSCE Alumni Network",
@@ -64,25 +65,26 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     }
   }
 
-  // Row Level Security decides who can load this row at all: verified members
-  // see verified members; contact details live in a separate, stricter table.
-  const { data: p } = await supabase
-    .from("profiles")
+  // member_directory decides who can load this row at all (verified members
+  // see verified members) and masks work, location, field and LinkedIn by the
+  // member's own switches; their own view and admins see everything. The ID
+  // number is never shown to other members: it is read only for the member
+  // themselves or an admin. Contact details live in a stricter table.
+  const { data: row } = await supabase
+    .from("member_directory")
     .select(
-      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, usn, degree, created_at"
+      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_url, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, degree, created_at"
     )
     .eq("id", id)
-    .maybeSingle<Shown>();
-  // The privacy-sensitive fields come from member_card(), which masks them in
-  // the database by the member's own settings (own view and admins see all).
-  const { data: cardRows } = p ? await supabase.rpc("member_card", { p_id: id }) : { data: null };
-  const card = ((cardRows ?? []) as {
-    linkedin_url: string | null;
-    company: string | null;
-    job_title: string | null;
-    current_city: string | null;
-    industry: string | null;
-  }[])[0] ?? null;
+    .maybeSingle<Omit<Shown, "usn"> & { linkedin_url: string | null }>();
+  const ownUsn =
+    row && (id === me.id || isAdmin)
+      ? ((await profileRows(supabase).eq("id", id).select("usn").maybeSingle<{ usn: string | null }>()).data?.usn ?? null)
+      : null;
+  const p: Shown | null = row ? { ...row, usn: ownUsn } : null;
+  const card = row
+    ? { linkedin_url: row.linkedin_url, company: row.company, job_title: row.job_title, current_city: row.current_city, industry: row.industry }
+    : null;
 
   if (!p) {
     return (
