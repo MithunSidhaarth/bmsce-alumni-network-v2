@@ -4,18 +4,22 @@ import TestimonialCarousel from "@/components/TestimonialCarousel";
 type Testimonial = {
   quote: string;
   name: string;
-  batch: string | null; // "Class of 2024" year; null when unknown
-  dept?: string;
+  batch: string | null; // graduation year, shown as "Class of 2024"; null when unknown
+  dept: string | null; // branch, in the words of src/lib/constants.ts; null when unknown
+  passedAway?: string; // "YYYY-MM-DD" or a year; only for a member who has died
   initials: string;
 };
 
 // Hardcoded member testimonials for the logged-out (marketing) homepage.
+// Branch and batch are as the members gave them; a null is a detail that
+// is not on record yet (ask the site owner rather than guess).
 const TESTIMONIALS: Testimonial[] = [
   {
     quote:
       "The BMSCE Alumni Network has been a great way for me to connect with alumni, through casual meetups at home and the larger network. Chatting with people who've been through the same journey, now working in all kinds of industries, has opened my eyes to how the real world works. It's helped me grow both personally and professionally!",
     name: "Arundati Rao",
     batch: "2024",
+    dept: null,
     initials: "AR",
   },
   {
@@ -23,6 +27,7 @@ const TESTIMONIALS: Testimonial[] = [
       "In my final year, I was struggling to find a UI/UX design internship. I connected with an alumnus who referred me, and that internship converted into a full-time role at a company also started by a BMSCE alumnus. I'm grateful to be part of a community where alumni keep creating opportunities for each other.",
     name: "Bharath Gorental",
     batch: null,
+    dept: null,
     initials: "BG",
   },
   {
@@ -30,7 +35,7 @@ const TESTIMONIALS: Testimonial[] = [
       "Together with my classmates, I contributed to a scholarship supporting BMSCE students with financial need. It felt meaningful to come together again and to give back to my community. I hope our contribution encourages more alumni to support students who need a helping hand.",
     name: "Sai Prashanth",
     batch: "2018",
-    dept: "IEM",
+    dept: "Industrial Engineering & Management",
     initials: "SP",
   },
   {
@@ -59,6 +64,7 @@ export default function Testimonials() {
             name: t.name,
             batch: t.batch,
             dept: t.dept,
+            passedAway: t.passedAway,
             tilt: `${((seeded(t.name) - 0.5) * 3.4).toFixed(2)}deg`,
           }))}
         />

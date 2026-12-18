@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { notableAlumni } from "@/data/notableAlumni";
+import { alumLine, passedAwayLine } from "@/lib/alumniLine";
 import { gsap } from "@/lib/gsap";
 import { motionOK } from "@/lib/motion";
 import Icon from "../Icon";
@@ -111,9 +112,21 @@ export default function NotableAlumni({ heading = "h2" }: { heading?: "h1" | "h2
                 <span className="hand block text-[2rem] leading-none text-ink">{person.name}</span>
                 <span className="mt-2 block text-sm leading-snug text-ink/70">{person.role}</span>
                 {showBio && person.bio && <span className="mt-3 block text-sm leading-relaxed text-ink/80">{person.bio}</span>}
-                {person.dept && <span className="label-mono mt-3 block text-ink/60">{person.dept}</span>}
+                {person.members
+                  ? person.members.map((m) => {
+                      const line = alumLine(m);
+                      const gone = passedAwayLine(m.passedAway);
+                      return line || gone ? (
+                        <span key={m.name} className="label-mono mt-3 block text-ink/70">
+                          {[m.name, line, gone].filter(Boolean).join(" · ")}
+                        </span>
+                      ) : null;
+                    })
+                  : alumLine(person) && <span className="label-mono mt-3 block text-ink/70">{alumLine(person)}</span>}
+                {!person.members && passedAwayLine(person.passedAway) && (
+                  <span className="label-mono mt-1 block text-ink/70">{passedAwayLine(person.passedAway)}</span>
+                )}
                 {person.photoCredit && <span className="mt-2 block text-xs text-ink/50">{person.photoCredit}</span>}
-                {person.batch && <span className="stamp mt-3 text-forest">Class of {person.batch}</span>}
               </figcaption>
             </figure>
           </li>
