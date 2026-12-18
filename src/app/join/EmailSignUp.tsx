@@ -106,7 +106,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         </span>
         <span>
           Sign up with any email
-          <span className="block text-xs font-normal text-ink/60">Hotmail, Yahoo, Outlook or anything else</span>
+          <span className="block text-xs font-normal text-ink/75">Hotmail, Yahoo, Outlook or anything else</span>
         </span>
         <Icon name="arrow" className="auth-go h-4 w-4" />
       </button>
@@ -167,7 +167,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         <div>
           <label htmlFor="su-email" className="field-label">Email</label>
           <input id="su-email" type="email" inputMode="email" autoComplete="email" value={email} aria-invalid={error?.field === "email"} onChange={(e) => { setEmail(e.target.value); setError(null); }} className="field ob-field" placeholder={emailHint} />
-          <p className="mt-1.5 text-xs text-ink/60">Any address works: Gmail, Outlook, Yahoo, a work email.</p>
+          <p className="mt-1.5 text-xs text-ink/75">Any address works: Gmail, Outlook, Yahoo, a work email.</p>
         </div>
         <div>
           <label htmlFor="su-pw" className="field-label">Password</label>
@@ -185,7 +185,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
                 </span>
               ))}
             </div>
-            <span className="w-16 text-right text-xs font-semibold text-ink/60">{pw ? LABEL[score] : ""}</span>
+            <span className="w-16 text-right text-xs font-semibold text-ink/75">{pw ? LABEL[score] : ""}</span>
           </div>
         </div>
         <p
