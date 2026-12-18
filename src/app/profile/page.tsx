@@ -7,7 +7,7 @@ import Eyebrow from "@/components/Eyebrow";
 import AccountManagement from "./AccountManagement";
 import { createClient } from "@/lib/supabase/server";
 import { safeUrl } from "@/lib/url";
-import type { Profile, EducationEntry } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile, type EducationEntry } from "@/lib/types";
 import LinkedInBadge from "@/components/LinkedInBadge";
 import VerifyLinkedIn from "./VerifyLinkedIn";
 import IdCard from "@/components/v2/IdCard";
@@ -30,7 +30,7 @@ export default async function ProfilePage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .single<Profile>();
 

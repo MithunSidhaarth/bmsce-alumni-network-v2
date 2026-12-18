@@ -23,7 +23,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   const [other, messages, myBlock, blocked] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, photo_url, user_type, graduation_year, job_title, company")
+      .select("id, full_name, photo_url, user_type, graduation_year, job_title, company, privacy")
       .eq("id", otherId)
       .maybeSingle(),
     supabase
@@ -38,12 +38,28 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
   await supabase.rpc("mark_thread_read", { p_thread: id });
 
   const rows = (messages.data ?? []) as Message[];
+  // Respect the other member's "current posting" visibility choice.
+  const otherRow = other.data as
+    | { id: string; full_name: string | null; photo_url: string | null; user_type: string; graduation_year: number | null; job_title: string | null; company: string | null; privacy: { show_work?: boolean } | null }
+    | null;
+  const hideWork = otherRow?.privacy?.show_work === false;
+  const shown = otherRow
+    ? {
+        id: otherRow.id,
+        full_name: otherRow.full_name,
+        photo_url: otherRow.photo_url,
+        user_type: otherRow.user_type,
+        graduation_year: otherRow.graduation_year,
+        job_title: hideWork ? null : otherRow.job_title,
+        company: hideWork ? null : otherRow.company,
+      }
+    : null;
   return (
     <Thread
       threadId={id}
       meId={me.id}
       other={
-        other.data ?? { id: otherId, full_name: null, photo_url: null, user_type: "alumni", graduation_year: null, job_title: null, company: null }
+        shown ?? { id: otherId, full_name: null, photo_url: null, user_type: "alumni", graduation_year: null, job_title: null, company: null }
       }
       initial={rows.slice(0, PAGE).reverse()}
       hasEarlier={rows.length > PAGE}

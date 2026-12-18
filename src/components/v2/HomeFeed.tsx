@@ -83,6 +83,7 @@ export default async function HomeFeed({
           .from("posts")
           .select("id, title, body, kind, created_at, chapter:chapters(name)")
           .eq("is_pinned", true)
+          .is("chapter_id", null) // a chapter's pins stay in the chapter
           .order("pinned_at", { ascending: false })
           .limit(3)
       : Promise.resolve({ data: [] }),

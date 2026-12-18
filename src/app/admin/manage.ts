@@ -67,6 +67,13 @@ export async function setMemberSuspended(_: ActionState, d: FormData) {
     const id = must(str(d, "id"), "Member");
     const suspend = str(d, "suspend") === "1";
     if (id === userId) throw fail("You cannot suspend yourself.");
+    if (!suspend) {
+      // A ban keeps the account suspended (the database refuses otherwise):
+      // restoring a banned member goes through "Lift ban".
+      const { data: target, error: readErr } = await supabase.from("profiles").select("banned_at").eq("id", id).single();
+      check(readErr);
+      if (target?.banned_at) throw fail("This member is banned. Use “Lift ban” to restore the account.");
+    }
     check(
       (
         await supabase

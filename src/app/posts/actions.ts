@@ -8,6 +8,7 @@ import { logAdminAction } from "@/lib/audit";
 import { FORUM_TAGS } from "@/lib/posts";
 import { fetchLinkPreview, firstUrl } from "@/lib/linkPreview";
 import { dispatchPush } from "@/lib/push";
+import { serverSecret } from "@/lib/server/cron";
 import type { PostKind, ReactionKind } from "@/lib/types";
 import { fail } from "@/lib/fail";
 
@@ -65,7 +66,10 @@ export async function createPost(input: {
   await rateLimit(supabase, `post:${user.id}`, 15, 3600);
 
   // A text card for the first link, fetched once. Never blocks the post: a
-  // link that is slow, private or not a web page simply has no card.
+  // link that is slow, private or not a web page simply has no card. The
+  // database drops any card sent with the post itself; the server attaches
+  // it afterwards with its secret (post_set_link_preview), and only if its
+  // url is the body's first https link.
   const link = firstUrl(body);
   const linkPreview = link ? await fetchLinkPreview(link) : null;
 
@@ -81,12 +85,15 @@ export async function createPost(input: {
       chapter_id: input.chapterId ?? null,
       event_id: input.eventId ?? null,
       poll_options: poll.length ? poll : null,
-      link_preview: linkPreview,
       mentions: mentionIds(input.mentions),
     })
     .select("id")
     .single();
   if (error) throw fail(error.message);
+  const secret = serverSecret();
+  if (linkPreview && secret) {
+    await supabase.rpc("post_set_link_preview", { p_secret: secret, p_post: data.id, p_preview: linkPreview });
+  }
   // Photo drop: a photograph shared on an event's page is offered to The Wall
   // (an admin approves it). If today's suggestions are used up, the post
   // still stands; it just is not offered.
@@ -132,15 +139,11 @@ export async function react(postId: string, kind: ReactionKind | null) {
   }
   if (!REACTION_KINDS.includes(kind)) throw fail("Unknown reaction.");
   await rateLimit(supabase, `react:${user.id}`, 200, 3600);
-  const { data: existing } = await supabase
+  // One statement (insert ... on conflict update), so a double click can
+  // never trip the (post_id, user_id) primary key.
+  const { error } = await supabase
     .from("post_reactions")
-    .select("kind")
-    .eq("post_id", postId)
-    .eq("user_id", user.id)
-    .maybeSingle();
-  const { error } = existing
-    ? await supabase.from("post_reactions").update({ kind }).eq("post_id", postId).eq("user_id", user.id)
-    : await supabase.from("post_reactions").insert({ post_id: postId, user_id: user.id, kind });
+    .upsert({ post_id: postId, user_id: user.id, kind }, { onConflict: "post_id,user_id" });
   if (error) throw fail(error.message);
 }
 
@@ -173,9 +176,13 @@ export async function toggleCommentLike(commentId: string, postId: string) {
     .eq("comment_id", commentId)
     .eq("user_id", user.id)
     .maybeSingle();
+  // Insert with on conflict do nothing: a second click that raced the first
+  // is a no-op instead of a unique-key error.
   const { error } = existing
     ? await supabase.from("comment_reactions").delete().eq("comment_id", commentId).eq("user_id", user.id)
-    : await supabase.from("comment_reactions").insert({ comment_id: commentId, user_id: user.id });
+    : await supabase
+        .from("comment_reactions")
+        .upsert({ comment_id: commentId, user_id: user.id }, { onConflict: "comment_id,user_id", ignoreDuplicates: true });
   if (error) throw fail(error.message);
   revalidatePath(`/community/${postId}`);
 }

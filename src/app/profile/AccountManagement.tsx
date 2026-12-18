@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { said } from "@/lib/fail";
+import { PROFILE_COLUMNS } from "@/lib/types";
 
 export default function AccountManagement({ userId }: { userId: string }) {
   const router = useRouter();
@@ -21,7 +22,7 @@ export default function AccountManagement({ userId }: { userId: string }) {
       const supabase = createClient();
       const [profile, contact, mentorship, postings, applications] =
         await Promise.all([
-          supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
+          supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle(),
           supabase
             .from("member_contacts")
             .select("*")

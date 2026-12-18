@@ -51,11 +51,26 @@ export default function OnboardingForm({
 
   const isCollegeEmail = email.trim().toLowerCase().endsWith("@bmsce.ac.in");
 
+  // Once set up, the membership type only moves with the passing-out date
+  // (or an admin), so an existing profile always keeps its own type here.
+  const typeLocked = Boolean(initial?.onboarded);
   const [userType, setUserType] = useState<UserType>(
-    isCollegeEmail
-      ? "student"
-      : initial?.user_type ?? requestedUserType ?? "alumni"
+    typeLocked && initial
+      ? initial.user_type
+      : isCollegeEmail
+        ? "student"
+        : initial?.user_type ?? requestedUserType ?? "alumni"
   );
+  // After verification the batch, branch and passing-out date on the ID card
+  // are fixed (the database enforces it); an admin corrects them.
+  const identityLocked =
+    Boolean(initial?.onboarded) &&
+    initial?.verification_status === "verified" &&
+    initial?.role !== "admin";
+  const yearLocked = identityLocked && initial?.graduation_year != null;
+  const branchLocked = identityLocked && Boolean(initial?.branch);
+  const passingOutLocked =
+    Boolean(initial?.onboarded) && Boolean(initial?.passing_out_date) && initial?.role !== "admin";
   const [personalEmail, setPersonalEmail] = useState(initialPersonalEmail);
   const [done, setDone] = useState(false);
   const [fullName, setFullName] = useState(initial?.full_name ?? "");
@@ -149,6 +164,8 @@ export default function OnboardingForm({
       const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
       if (passingOut && passingOut <= today) {
         errs.passingOut = "Enter a future date. Already graduated? Ask an admin to update your status.";
+      } else if (passingOut && passingOut > `${Number(today.slice(0, 4)) + 6}${today.slice(4)}`) {
+        errs.passingOut = "Enter your expected passing-out date (within the next six years).";
       }
     }
     if (userType === "student" && !passingOut && !initial?.onboarded) {
@@ -222,14 +239,17 @@ export default function OnboardingForm({
       // blocks non-admins from changing them anyway.
       const { error: upsertErr } = await supabase.from("profiles").upsert(
         {
+          // Locked fields are left out entirely, never re-sent. Do not add
+          // role, verification_status, lifecycle_* or linkedin_verified to
+          // this upsert: the insert guard would force them.
           id: userId,
-          user_type: userType,
+          ...(typeLocked ? {} : { user_type: userType }),
           full_name: fullName.trim() || null,
           current_city: city.trim() || null,
           country: country.trim() || null,
           state: stateField.trim() || null,
-          graduation_year: gradYear ? Number(gradYear) : null,
-          branch: resolvedBranch,
+          ...(yearLocked ? {} : { graduation_year: gradYear ? Number(gradYear) : null }),
+          ...(branchLocked ? {} : { branch: resolvedBranch }),
           company: isStudent ? null : company.trim() || null,
           job_title: isStudent ? null : jobTitle.trim() || null,
           industry: isStudent ? null : industry.trim() || null,
@@ -238,7 +258,7 @@ export default function OnboardingForm({
           photo_url: nextPhotoUrl || null,
           // Only sent when it changed: the database rejects past dates and
           // any attempt by an alum to set one.
-          ...(isStudent && passingOut && passingOut !== (initial?.passing_out_date ?? "")
+          ...(isStudent && !passingOutLocked && passingOut && passingOut !== (initial?.passing_out_date ?? "")
             ? { passing_out_date: passingOut }
             : {}),
           onboarded: true,
@@ -345,8 +365,16 @@ export default function OnboardingForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
-      {/* Type toggle — hidden for college-email users (always verified students) */}
-      {isCollegeEmail ? (
+      {/* Type toggle — hidden for college-email users (always verified students)
+          and for profiles that are already set up (type is locked). */}
+      {typeLocked ? (
+        <div className="rounded-xl border border-gold/40 bg-ivory-dim/40 px-5 py-4">
+          <span className={LABEL}>{userType === "alumni" ? "BMSCE alum" : "Current student"}</span>
+          <p className="mt-2 font-sans text-sm leading-relaxed text-ink/70">
+            Your membership moves from student to alumni on your passing-out date. Ask an admin if it is wrong.
+          </p>
+        </div>
+      ) : isCollegeEmail ? (
         <div className="rounded-xl border border-gold/40 bg-gold/10 px-5 py-4">
           <span className="font-sans text-xs font-medium uppercase tracking-[0.16em] text-accent">
             ✓ Verified student
@@ -556,6 +584,8 @@ export default function OnboardingForm({
             min={1946}
             max={thisYear + 6}
             value={gradYear}
+            disabled={yearLocked}
+            title={yearLocked ? "Locked after verification. Ask an admin to correct it." : undefined}
             onChange={(e) => {
               setGradYear(e.target.value);
               clearError("gradYear");
@@ -571,6 +601,7 @@ export default function OnboardingForm({
             className={fieldClass("passingOut")}
             type="date"
             value={passingOut}
+            disabled={passingOutLocked}
             onChange={(e) => {
               setPassingOut(e.target.value);
               clearError("passingOut");
@@ -588,6 +619,7 @@ export default function OnboardingForm({
         <select
           className={fieldClass("branch")}
           value={branch}
+          disabled={branchLocked}
           onChange={(e) => {
             setBranch(e.target.value);
             clearError("branch");
@@ -604,6 +636,7 @@ export default function OnboardingForm({
           <input
             className={`${fieldClass("branch")} mt-3`}
             value={branchOther}
+            disabled={branchLocked}
             onChange={(e) => {
               setBranchOther(e.target.value);
               clearError("branch");

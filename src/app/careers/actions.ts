@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rateLimit";
 import { logAdminAction } from "@/lib/audit";
-import type { ApplicationStatus, PostingType, Profile } from "@/lib/types";
+import { PROFILE_COLUMNS, type ApplicationStatus, type PostingType, type Profile } from "@/lib/types";
 import { fail } from "@/lib/fail";
 
 async function currentProfile() {
@@ -16,7 +16,7 @@ async function currentProfile() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .single<Profile>();
 
@@ -123,15 +123,20 @@ export async function applyToPosting(jobId: string, input: ApplicationInput) {
   if (!phone) throw fail("Phone number is required.");
   if (!coverNote) throw fail("A cover note is required.");
   if (!resumePath) throw fail("A resume is required.");
+  // The database also pins the resume to the applicant's own folder.
+  if (!resumePath.startsWith(`${profile.id}/`) || resumePath.includes("..")) {
+    throw fail("Please upload your resume again.");
+  }
 
   const { data: posting } = await supabase
     .from("job_postings")
-    .select("id, posted_by, closed_at")
+    .select("id, posted_by, closed_at, application_deadline")
     .eq("id", jobId)
     .single();
 
   if (!posting) throw fail("That posting no longer exists.");
-  if (posting.closed_at) {
+  const todayIst = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+  if (posting.closed_at || (posting.application_deadline && posting.application_deadline < todayIst)) {
     throw fail("This posting is no longer accepting applications.");
   }
   if (posting.posted_by === profile.id) {
@@ -225,7 +230,9 @@ export async function closePosting(jobId: string) {
     .eq("id", jobId);
 
   if (error) throw fail(error.message);
-  await logAdminAction(supabase, "posting.delete", jobId);
+  // The admin audit log only accepts admins; a poster closing their own
+  // posting is not an admin action.
+  if (profile.role === "admin") await logAdminAction(supabase, "posting.delete", jobId);
 
   revalidatePath("/careers/my-postings");
   revalidatePath("/careers/jobs");

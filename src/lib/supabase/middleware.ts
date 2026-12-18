@@ -28,6 +28,11 @@ export async function updateSession(
           cookiesToSet.forEach(({ name, value }) =>
             request.cookies.set(name, value)
           );
+          // `requestHeaders` was copied before the refresh; without this,
+          // server components would read the old (already rotated) tokens.
+          if (requestHeaders) {
+            requestHeaders.set("cookie", request.headers.get("cookie") ?? "");
+          }
           supabaseResponse = NextResponse.next({
             request: requestHeaders ? { headers: requestHeaders } : request,
           });

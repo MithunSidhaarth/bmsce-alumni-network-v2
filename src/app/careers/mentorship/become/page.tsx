@@ -6,7 +6,7 @@ import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
 import BecomeMentorForm from "./BecomeMentorForm";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Become a Mentor: BMSCE Alumni Network",
@@ -23,7 +23,7 @@ export default async function BecomeMentorPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("*")
+    .select(PROFILE_COLUMNS)
     .eq("id", user.id)
     .single<Profile>();
 

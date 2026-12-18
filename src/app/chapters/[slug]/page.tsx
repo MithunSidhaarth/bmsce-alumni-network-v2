@@ -29,7 +29,7 @@ const TABS = [
 type MemberRow = {
   role: "member" | "lead";
   status: "active" | "pending";
-  profile: { id: string; full_name: string | null; photo_url: string | null; user_type: string; graduation_year: number | null; company: string | null; job_title: string | null } | null;
+  profile: { id: string; full_name: string | null; photo_url: string | null; user_type: string; graduation_year: number | null; company: string | null; job_title: string | null; privacy: { show_work?: boolean } | null } | null;
 };
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
@@ -78,7 +78,7 @@ export default async function ChapterPage({
   const { data: memberRows } = verified
     ? await supabase
         .from("chapter_members")
-        .select("role, status, profile:profiles(id, full_name, photo_url, user_type, graduation_year, company, job_title)")
+        .select("role, status, profile:profiles(id, full_name, photo_url, user_type, graduation_year, company, job_title, privacy)")
         .eq("chapter_id", chapter.id)
         .order("role", { ascending: false })
         .order("created_at")
@@ -266,7 +266,7 @@ export default async function ChapterPage({
                         <p className="truncate text-xs text-ink/70">
                           {[
                             m.profile!.user_type === "student" ? "Student" : m.profile!.graduation_year ? `Class of ${m.profile!.graduation_year}` : "Alumni",
-                            [m.profile!.job_title, m.profile!.company].filter(Boolean).join(" at "),
+                            m.profile!.privacy?.show_work === false ? "" : [m.profile!.job_title, m.profile!.company].filter(Boolean).join(" at "),
                           ]
                             .filter(Boolean)
                             .join(" · ")}
