@@ -666,6 +666,7 @@
   .hl,
   .btn-lime,
   .btn-paper,
+  .auth-btn,
   .keep-day,
   [class~="bg-paper"], [class^="bg-paper/"], [class*=" bg-paper/"],
   [class~="bg-white"], [class^="bg-white/"], [class*=" bg-white/"],
@@ -1201,10 +1202,17 @@ select.ob-field {
   transition: transform 0.7s var(--ease-settle);
 }
 .auth-btn:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--color-ink); box-shadow: 0 3px 0 var(--color-ink); }
+/* Night: the button stays a white "paper" key (it is in the night island list
+   above, so its writing is dark). Its edge and hover shadow need light ink to
+   show against the dark page. */
+html[data-theme="night"] .auth-btn { border-color: rgb(255 255 255 / 0.85); }
+html[data-theme="night"] .auth-btn:hover:not(:disabled) { border-color: #ffffff; box-shadow: 0 3px 0 rgb(255 255 255 / 0.55); }
 .auth-btn:hover:not(:disabled)::after { transform: translateX(110%); }
 .auth-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); box-shadow: none; }
 .auth-btn:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 .auth-btn:disabled { opacity: 0.65; cursor: progress; }
+/* The shared spinner is white for blue buttons; on this white key it would vanish. */
+.auth-btn .ob-spinner { border-color: rgb(33 37 41 / 0.2); border-top-color: var(--color-ink); }
 .auth-btn .auth-mark {
   display: grid;
   place-items: center;
@@ -1229,7 +1237,7 @@ select.ob-field {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 0.25rem;
-  border: 1.5px solid rgb(33 37 41 / 0.12);
+  border: 1.5px solid color-mix(in oklab, var(--color-ink) 16%, transparent);
   border-radius: 999px;
   background: var(--color-ivory-dim);
 }
@@ -1252,7 +1260,8 @@ select.ob-field {
   border-radius: 999px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: rgb(33 37 41 / 0.7);
+  /* Follows the theme: dark on the light track by day, light on the dark track at night. */
+  color: color-mix(in oklab, var(--color-ink) 75%, transparent);
   transition: color 0.25s;
 }
 .seg button[aria-selected="true"] { color: #fff; }

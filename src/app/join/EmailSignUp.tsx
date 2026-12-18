@@ -105,7 +105,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         </span>
         <span>
           Sign up with any email
-          <span className="block text-xs font-normal text-ink/60">Hotmail, Yahoo, Outlook or anything else</span>
+          <span className="block text-xs font-normal text-ink/70">Hotmail, Yahoo, Outlook or anything else</span>
         </span>
         <Icon name="arrow" className="auth-go h-4 w-4" />
       </button>
