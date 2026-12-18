@@ -3,7 +3,19 @@ import type { MetadataRoute } from "next";
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
 // Member-only and account areas, kept out of every crawler's index.
-const MEMBER_PATHS = ["/admin", "/profile", "/onboarding", "/auth", "/careers/my-postings"];
+const MEMBER_PATHS = [
+  "/admin",
+  "/profile",
+  "/onboarding",
+  "/auth",
+  "/careers/my-postings",
+  // Sign-in-only pages: the member directory, member share pages, messages
+  // and notifications. (/p/ pages also send noindex themselves.)
+  "/directory",
+  "/p/",
+  "/messages",
+  "/notifications",
+];
 
 // Answer engines and AI assistants, named explicitly so they are told the same
 // thing as everyone else instead of falling back to a guess. They get the
