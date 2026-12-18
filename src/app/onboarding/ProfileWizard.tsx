@@ -91,6 +91,7 @@ export default function ProfileWizard({
   initialPersonalEmail,
   prefill,
   requestedUserType,
+  next: destination = "/",
 }: {
   userId: string;
   email: string;
@@ -98,6 +99,8 @@ export default function ProfileWizard({
   initialPersonalEmail: string;
   prefill: Prefill;
   requestedUserType: UserType | null;
+  /** Where to go when done: a path already checked with safeNextPath. */
+  next?: string;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
@@ -350,7 +353,7 @@ export default function ProfileWizard({
       );
       if (error) throw error;
       if (EMAIL_RE.test(personalEmail.trim())) await savePersonalEmail().catch(() => false);
-      router.push("/");
+      router.push(destination);
       router.refresh();
     } catch (e) {
       setFailure(said(e) ?? "Could not skip just now. Please try again.");
@@ -402,8 +405,8 @@ export default function ProfileWizard({
           )}
         </p>
         <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <button type="button" className="btn" onClick={() => { router.push("/"); router.refresh(); }}>
-            Go to my feed <Icon name="arrow" className="h-4 w-4" />
+          <button type="button" className="btn" onClick={() => { router.push(destination); router.refresh(); }}>
+            {destination !== "/" ? "Continue where I was going" : "Go to my feed"} <Icon name="arrow" className="h-4 w-4" />
           </button>
           <button type="button" className="btn btn-ghost" onClick={() => { router.push("/profile"); router.refresh(); }}>
             See my profile
@@ -443,6 +446,11 @@ export default function ProfileWizard({
             </button>
           </div>
           <p className="mt-3 text-xs text-ink/60">Skip and you can finish it any time from your home page.</p>
+          {destination !== "/" && (
+            <p className="mt-2 text-xs font-semibold text-ink/70">
+              Finish or skip, and we&rsquo;ll take you straight back to where you were going.
+            </p>
+          )}
           {failure && <p role="alert" className="mt-4 text-sm text-pin">{failure}</p>}
         </div>
         <div className="hidden lg:block">

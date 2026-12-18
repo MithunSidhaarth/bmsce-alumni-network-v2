@@ -29,7 +29,10 @@ export default function LoginPanel({
     window.history.replaceState(null, "", q ? `/login?${q}` : "/login");
   };
 
-  const joinHref = `/join${isStudent ? "?as=student" : ""}`;
+  const joinParams = new URLSearchParams();
+  if (isStudent) joinParams.set("as", "student");
+  if (next !== "/") joinParams.set("next", next);
+  const joinHref = joinParams.toString() ? `/join?${joinParams.toString()}` : "/join";
 
   return (
     <>
