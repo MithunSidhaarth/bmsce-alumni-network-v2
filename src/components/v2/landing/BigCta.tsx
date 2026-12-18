@@ -44,9 +44,10 @@ export default function BigCta({ cta }: { cta: { href: string; label: string } }
   }, []);
 
   // Ink for the left half of the gradient, a faint outline tone for the right;
-  // sliding the background reveals the ink from left to right.
+  // sliding the background reveals the ink from left to right. The faint start
+  // is set by the script above, so without it the headline is simply inked.
   const fill =
-    "cta-fill block bg-[linear-gradient(90deg,var(--color-ink)_50%,rgb(33_37_41/0.3)_50%)] bg-[length:200%_100%] bg-clip-text text-transparent motion-ok:[background-position-x:100%]";
+    "cta-fill block bg-[linear-gradient(90deg,var(--color-ink)_50%,color-mix(in_oklab,var(--color-ink)_30%,transparent)_50%)] bg-[length:200%_100%] bg-clip-text text-transparent";
 
   return (
     <section ref={root} aria-labelledby="cta-title" className="overflow-hidden border-t border-ink/10">

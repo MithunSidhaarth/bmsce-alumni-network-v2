@@ -12,6 +12,7 @@ import CommandPalette from "./CommandPalette";
 import Icon, { type IconName } from "./Icon";
 import Presence from "./Presence";
 import ThemeToggle from "./ThemeToggle";
+import { useMenuKeys } from "./useMenuKeys";
 import { useSiteFlags } from "@/components/SiteFlags";
 
 type Item = { label: string; short?: string; href: string; icon: IconName; match: string[] };
@@ -67,10 +68,30 @@ export default function AppChrome({ me }: { me: Me }) {
     if (!notes.error) setUnreadNotes(notes.count ?? 0);
   }, []);
 
-  // Counts: once on load, again on every navigation, and live over Realtime.
+  // Counts: once on load, after navigating (reading a thread or the
+  // notifications page changes them) and live over Realtime. Bursts of
+  // navigations and inserts are folded into one fetch.
+  const timer = useRef<number | undefined>(undefined);
+  const schedule = useCallback(
+    (delay = 600) => {
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => {
+        refresh();
+      }, delay);
+    },
+    [refresh]
+  );
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const loaded = useRef(false);
   useEffect(() => {
-    refresh();
-  }, [pathname, refresh]);
+    if (!loaded.current) {
+      loaded.current = true;
+      refresh();
+      return;
+    }
+    schedule(pathname.startsWith("/messages") || pathname.startsWith("/notifications") ? 600 : 1500);
+  }, [pathname, refresh, schedule]);
 
   useEffect(() => {
     const supabase = createClient();
@@ -84,18 +105,25 @@ export default function AppChrome({ me }: { me: Me }) {
       .on(
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "notifications", filter: `user_id=eq.${me.id}` },
-        () => refresh()
+        () => schedule()
       )
-      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, () => refresh())
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "dm_messages" }, (payload) => {
+        // My own sends never change my unread count.
+        if ((payload.new as { sender_id?: string } | null)?.sender_id === me.id) return;
+        schedule();
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [me.id, me.verification_status, refresh]);
+  }, [me.id, me.verification_status, schedule]);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  useMenuKeys(menuRef, menuOpen, closeMenu);
 
   useEffect(() => {
     if (!menuOpen) return;

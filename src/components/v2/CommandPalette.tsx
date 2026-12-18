@@ -127,7 +127,7 @@ export default function CommandPalette() {
             aria-controls="palette-list"
             aria-activedescendant={rows[active] ? `palette-${active}` : undefined}
             placeholder="Search people, posts, chapters, articles"
-            className="h-14 min-w-0 flex-1 bg-transparent text-[1.05rem] placeholder:text-ink/70 focus:outline-none"
+            className="h-14 min-w-0 flex-1 bg-transparent text-[1.05rem] placeholder:text-ink/70 focus:outline-none focus-visible:shadow-[inset_0_-2px_0_var(--color-blue)]"
             onKeyDown={(e) => {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();

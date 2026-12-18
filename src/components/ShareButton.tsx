@@ -56,7 +56,7 @@ export default function ShareButton({ href, title, text, name, variant = "button
 
   const base =
     variant === "icon"
-      ? "inline-flex h-9 w-9 items-center justify-center rounded-full text-ink/60 transition-colors hover:bg-ink/[0.07] hover:text-ink"
+      ? "inline-flex h-9 w-9 items-center justify-center rounded-full text-ink/70 transition-colors hover:bg-ink/[0.07] hover:text-ink"
       : "btn btn-ghost btn-sm";
 
   return (

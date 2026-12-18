@@ -1,8 +1,12 @@
 @import "./globals.css";
 
-/* motion-ok: animation classes. Motion is always on for every visitor, so
-   this variant always applies (it does not follow the device setting). */
-@custom-variant motion-ok (&);
+/* motion-ok: animation classes. They run for everyone except visitors whose
+   device asks to reduce motion (WCAG 2.3.3). */
+@custom-variant motion-ok {
+  @media (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
 
 /* ==========================================================================
    BMSCE Alumni Network v2 design system: "The Wall".
@@ -309,7 +313,7 @@
   .btn-sm { min-height: 2.25rem; padding: 0.4rem 0.85rem; font-size: 0.8125rem; }
   .btn-paper { background: var(--color-paper); border-color: var(--color-paper); color: var(--color-brand-ink); }
   .btn-paper:hover { background: var(--color-cloud); box-shadow: 0 3px 0 rgb(0 0 0 / 0.35); }
-  .btn-danger { background: var(--color-pin); border-color: var(--color-pin); color: #fff; }
+  .btn-danger { background: #c8312c; border-color: #c8312c; color: #fff; }
   .btn-danger:hover { background: #a62a27; }
 
   .chip {
@@ -559,6 +563,10 @@
 @keyframes hero-failsafe {
   to { visibility: visible; }
 }
+/* With no JavaScript at all there is nothing to wait for. */
+@media (scripting: none) {
+  .hero-pre { visibility: visible !important; animation: none !important; }
+}
 /* The campus pin on the chapter map breathes, so the eye starts there. */
 
 /* The hero's photographs hang on a spiral in real 3D space. --r (the radius),
@@ -644,6 +652,11 @@
     --color-forest: #ffffff;
     --color-maroon: #dadde2;
     --color-accent: #dadde2;
+    /* BMSCE Red is 2.9:1 on the night page: error text and danger links take
+       a lighter red there. Light and dark islands put the brand red back. */
+    --color-pin: #ff8a84;
+    /* Dusk Purple text (stamps, post kinds) would vanish into the night page. */
+    --color-violet: #c9bff0;
   }
   html[data-theme="night"] body {
     background-image: radial-gradient(70rem 42rem at 50% -8rem, rgb(255 255 255 / 0.06), transparent 70%);
@@ -662,12 +675,13 @@
   .hl,
   .btn-lime,
   .btn-paper,
+  .auth-btn,
   .keep-day,
   [class~="bg-paper"], [class^="bg-paper/"], [class*=" bg-paper/"],
   [class~="bg-white"], [class^="bg-white/"], [class*=" bg-white/"],
   [class~="bg-lime"], [class^="bg-lime/"], [class*=" bg-lime/"],
   [class~="bg-kraft"], [class^="bg-kraft/"], [class*=" bg-kraft/"],
-  [class~="bg-cloud"],
+  [class~="bg-cloud"], [class^="bg-cloud/"], [class*=" bg-cloud/"],
   [class^="bg-[#"], [class*=" bg-[#"]
   ) {
     --color-ivory: #ffffff;
@@ -679,6 +693,8 @@
     --color-forest: #016ed2;
     --color-maroon: #075fb0;
     --color-accent: #016ed2;
+    --color-pin: #c8312c;
+    --color-violet: #2f2543;
     color: var(--color-ink);
   }
   /* Dark things (the board, forest-green bands): daytime colours, their own light writing. */
@@ -703,6 +719,8 @@
     --color-forest: #016ed2;
     --color-maroon: #075fb0;
     --color-accent: #016ed2;
+    --color-pin: #c8312c;
+    --color-violet: #2f2543;
   }
   /* A lamp-lit room: paper is a touch warmer and less glaring. */
   html[data-theme="night"] :is(.sheet, [class~="bg-paper"]) {
@@ -742,6 +760,12 @@
 }
 .campus.is-live :is(.cm-draw, .cm-fade, .cm-dash, .cm-rise) {
   animation-play-state: running;
+}
+/* Without JavaScript nothing starts the drawing: show the finished map. */
+@media (scripting: none) {
+  .campus :is(.cm-draw, .cm-fade, .cm-dash, .cm-rise) { animation: none; opacity: 1; }
+  .campus .cm-draw { stroke-dashoffset: 0; fill-opacity: 1; }
+  .campus .cm-dash { opacity: 0.55; }
 }
 @keyframes cm-draw {
   0% { stroke-dashoffset: 1; fill-opacity: 0; }
@@ -895,6 +919,28 @@ html[data-theme="night"] .brand[data-on="page"] .brand-dark { display: block; }
 }
 html[data-theme="night"] {
   --color-tangerine: #dadde2;
+}
+/* Brass as text: a deeper brass on light grounds (5.3:1), the light brass on
+   the night page (8:1). */
+.text-brass-safe {
+  color: #86672a;
+}
+html[data-theme="night"] .text-brass-safe {
+  color: var(--color-brass-light);
+}
+html[data-theme="night"] :is(.sheet, .keep-day, [class~="bg-paper"], [class~="bg-white"]) .text-brass-safe {
+  color: #86672a;
+}
+
+/* Network Blue as text is 3:1 on the night page, too faint for small type. On
+   the page it takes a lighter blue; on paper and on coloured grounds it stays
+   brand blue. (Blue stays the same for buttons and fills.) */
+html[data-theme="night"] .text-blue {
+  color: #7ab8f5;
+}
+html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, .auth-btn, .btn-paper, .btn-lime, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-cloud"], [class~="bg-kraft"], [class^="bg-[#"], [class*=" bg-[#"]) :is(.text-blue),
+html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, .auth-btn, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-cloud"]).text-blue {
+  color: var(--color-blue);
 }
 html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-tangerine"], [class~="bg-pin"], [class~="bg-red"]) {
   --color-tangerine: #c8312c;
@@ -1197,10 +1243,17 @@ select.ob-field {
   transition: transform 0.7s var(--ease-settle);
 }
 .auth-btn:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--color-ink); box-shadow: 0 3px 0 var(--color-ink); }
+/* Night: the button stays a white "paper" key (it is in the night island list
+   above, so its writing is dark). Its edge and hover shadow need light ink to
+   show against the dark page. */
+html[data-theme="night"] .auth-btn { border-color: rgb(255 255 255 / 0.85); }
+html[data-theme="night"] .auth-btn:hover:not(:disabled) { border-color: #ffffff; box-shadow: 0 3px 0 rgb(255 255 255 / 0.55); }
 .auth-btn:hover:not(:disabled)::after { transform: translateX(110%); }
 .auth-btn:active:not(:disabled) { transform: translateY(1px) scale(0.99); box-shadow: none; }
 .auth-btn:focus-visible { outline: 2px solid var(--color-blue); outline-offset: 2px; }
 .auth-btn:disabled { opacity: 0.65; cursor: progress; }
+/* The shared spinner is white for blue buttons; on this white key it would vanish. */
+.auth-btn .ob-spinner { border-color: rgb(33 37 41 / 0.2); border-top-color: var(--color-ink); }
 .auth-btn .auth-mark {
   display: grid;
   place-items: center;
@@ -1225,7 +1278,7 @@ select.ob-field {
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 0.25rem;
-  border: 1.5px solid rgb(33 37 41 / 0.12);
+  border: 1.5px solid color-mix(in oklab, var(--color-ink) 16%, transparent);
   border-radius: 999px;
   background: var(--color-ivory-dim);
 }
@@ -1248,7 +1301,8 @@ select.ob-field {
   border-radius: 999px;
   font-size: 0.875rem;
   font-weight: 600;
-  color: rgb(33 37 41 / 0.7);
+  /* Follows the theme: dark on the light track by day, light on the dark track at night. */
+  color: color-mix(in oklab, var(--color-ink) 75%, transparent);
   transition: color 0.25s;
 }
 .seg button[aria-selected="true"] { color: #fff; }
@@ -1379,4 +1433,29 @@ footer:hover .foot-glow { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .tw-caret, .autofill-typing, .pulse-dot, .marquee-track, .steps-line::after { animation: none; }
+}
+
+/* Reduce motion: every animation and transition jumps straight to its end
+   state, so nothing is left hidden mid-entrance, and nothing loops. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  /* Scroll-linked drift on The Wall. */
+  .wall-item.depth-1,
+  .wall-item.depth-3 {
+    animation: none !important;
+  }
 }

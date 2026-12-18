@@ -1,6 +1,6 @@
-// Whether animation should run. Motion is always on for every visitor (the
-// site deliberately does not follow the device's "reduce motion" setting), so
-// this is only false while rendering on the server.
+// Whether animation should run: false on the server and for visitors who
+// asked their device to reduce motion. Everyone else gets the full motion.
 export function motionOK(): boolean {
-  return typeof window !== "undefined";
+  if (typeof window === "undefined") return false;
+  return !window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 }
