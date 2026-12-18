@@ -9,7 +9,7 @@ import {
   setInstagramHidden,
   syncInstagramNow,
 } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import { clockTime, shortDate, timeAgo } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Instagram · Admin" };
@@ -23,7 +23,7 @@ const STATUS: Record<string, { tone: "good" | "warn" | "bad"; label: string }> =
 };
 
 export default async function InstagramAdmin() {
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPage("/admin/instagram");
   const [connection, settings, runs, failures, apiCount, seedCount, posts] = await Promise.all([
     supabase.rpc("ig_connection"),
     supabase.from("site_settings").select("ig_handle, ig_auto_publish").eq("id", 1).maybeSingle(),

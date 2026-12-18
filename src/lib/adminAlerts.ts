@@ -7,6 +7,7 @@
 //     database decides what is due, so calling this often is safe and cheap).
 import { serverClient, serverSecret } from "@/lib/server/cron";
 import { mailerConfigured, siteUrl } from "@/lib/newsletter";
+import { dispatchMemberEmails } from "@/lib/memberEmail";
 
 type Claimed = {
   admin: string;
@@ -63,7 +64,7 @@ function shell(title: string, preheader: string, inner: string) {
     ${inner}
     <tr><td style="padding:20px 32px 26px;border-top:1px solid #dadde2;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:#50555b;">
       You get this because you are an admin. Choose what reaches you by email in
-      <a href="${base}/admin#admin-alerts" style="color:#016ed2;">Admin alerts</a>. Security alerts always email.
+      <a href="${base}/admin/settings#admin-alerts" style="color:#016ed2;">Admin alerts</a>. Security alerts always email.
     </td></tr>
   </table>
 </td></tr></table></body></html>`;
@@ -112,7 +113,7 @@ export function renderDigest(name: string | null, items: Claimed[]) {
       ...g.rows.map((r) => `- ${r.alert_title}${r.alert_body ? ` — ${r.alert_body}` : ""}\n  ${absolute(r.alert_link)}`),
       "",
     ]),
-    `Admin alerts settings: ${siteUrl()}/admin#admin-alerts`,
+    `Admin alerts settings: ${siteUrl()}/admin/settings#admin-alerts`,
   ].join("\n");
 
   return { subject, html: shell(subject, items[0]?.alert_title ?? "", inner), text };
@@ -174,6 +175,8 @@ export async function dispatchAdminAlerts(opts: { force?: boolean } = {}): Promi
   const now = Date.now();
   if (!opts.force && now - lastRun < 30_000) return result;
   lastRun = now;
+  // Members' verification emails (0062) ride on every admin-alerts run.
+  await dispatchMemberEmails({ force: opts.force });
   try {
     const { data, error } = await serverClient().rpc("admin_alerts_claim", { p_secret: secret, p_limit: 300 });
     if (error || !data) return result;

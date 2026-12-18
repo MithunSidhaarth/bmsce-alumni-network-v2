@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { addUpdate, deleteUpdate } from "./actions";
 import type { CampusUpdate } from "@/components/UpdateCard";
 import { said } from "@/lib/fail";
+import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 const FIELD =
   "w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink placeholder:text-ink/70 focus:border-gold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -16,6 +17,7 @@ export default function HappeningAdmin({ items }: { items: CampusUpdate[] }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -41,8 +43,14 @@ export default function HappeningAdmin({ items }: { items: CampusUpdate[] }) {
     });
   };
 
-  const remove = (id: string) => {
-    if (!confirm("Delete this update?")) return;
+  const remove = async (id: string) => {
+    const yes = await confirm({
+      title: "Delete this update?",
+      body: "It disappears from the Events page and the home page. This cannot be undone.",
+      confirmLabel: "Delete update",
+      tone: "danger",
+    });
+    if (!yes) return;
     start(async () => {
       try {
         await deleteUpdate(id);
@@ -122,6 +130,7 @@ export default function HappeningAdmin({ items }: { items: CampusUpdate[] }) {
               </span>
             </span>
             <button
+              type="button"
               onClick={() => remove(u.id)}
               disabled={busy}
               className="font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink/70 hover:text-oxblood"
@@ -131,6 +140,7 @@ export default function HappeningAdmin({ items }: { items: CampusUpdate[] }) {
           </li>
         ))}
       </ul>
+      {dialog}
     </div>
   );
 }

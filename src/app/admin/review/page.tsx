@@ -1,250 +1,123 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import AdminList, { type ProofDoc, type VerifyMethod } from "../AdminList";
-import CareersToggle from "../CareersToggle";
-import { createClient } from "@/lib/supabase/server";
-import BlogToggle from "../BlogToggle";
-import VerificationStepToggle from "../VerificationStepToggle";
-import { getBlogEnabled, getCareersEnabled, getVerificationStepRequired } from "@/lib/settings";
-import type { Profile, VerificationStatus } from "@/lib/types";
+import { AdminHeader } from "@/components/v2/admin/ui";
+import { requireStaff } from "@/lib/staff";
+import VerificationQueue, { type QueueDoc, type QueueRow, type QueueView } from "./VerificationQueue";
 
-export const metadata: Metadata = {
-  title: "Admin: BMSCE Alumni Network",
-};
-
+export const metadata: Metadata = { title: "Verification queue · Admin" };
 export const dynamic = "force-dynamic";
 
-type Tab = "pending" | "rejected" | "verified";
+const PAGE = 50;
 
-const TABS: { key: Tab; label: string; status: VerificationStatus }[] = [
-  { key: "pending", label: "Pending", status: "unverified" },
-  { key: "rejected", label: "Rejected", status: "rejected" },
-  { key: "verified", label: "Verified", status: "verified" },
+const VIEWS: { key: QueueView; label: string; hint: string }[] = [
+  { key: "ready", label: "Ready to review", hint: "LinkedIn linked or a document sent. Oldest first." },
+  { key: "not_done", label: "Step not done", hint: "Signed up but has not linked LinkedIn or sent a document yet. Oldest first." },
+  { key: "rejected", label: "Rejected", hint: "Most recent first. A rejected member who uploads again moves back to Ready." },
+  { key: "verified", label: "Verified", hint: "Verified alumni, most recent first." },
 ];
 
-export default async function AdminPage({
+export default async function ReviewPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string }>;
+  searchParams: Promise<{ tab?: string; q?: string; page?: string }>;
 }) {
-  const supabase = await createClient();
+  const sp = await searchParams;
+  const { supabase, me, isAdmin } = await requireStaff("/admin/review");
+  // Old links used ?tab=pending: that is "Ready to review" now.
+  const view = (VIEWS.find((v) => v.key === sp.tab)?.key ?? "ready") as QueueView;
+  const q = (sp.q ?? "").trim().slice(0, 80);
+  const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
 
-  const tabKey = ((await searchParams).tab ?? "pending") as Tab;
-  const active = TABS.find((t) => t.key === tabKey) ?? TABS[0];
-
-  // Counts for the tab labels + overview stat cards.
-  const counts: Record<Tab, number> = {
-    pending: 0,
-    rejected: 0,
-    verified: 0,
-  };
-  const [, eventsUpcoming, galleryTotal] = await Promise.all([
-    Promise.all(
-      TABS.map(async (t) => {
-        let q = supabase
-          .from("profiles")
-          .select("id", { count: "exact", head: true })
-          .eq("verification_status", t.status);
-        // Verified students come in automatically (college email); pending
-        // and rejected include students who signed up with another address.
-        if (t.key === "verified") q = q.eq("user_type", "alumni");
-        const { count } = await q;
-        counts[t.key] = count ?? 0;
-      })
-    ),
-    supabase
-      .from("events")
-      .select("id", { count: "exact", head: true })
-      .gte("event_date", new Date().toISOString())
-      .then((r) => r.count ?? 0),
-    supabase
-      .from("gallery_photos")
-      .select("id", { count: "exact", head: true })
-      .then((r) => r.count ?? 0),
+  const [countsRes, queueRes] = await Promise.all([
+    supabase.rpc("admin_verification_counts"),
+    supabase.rpc("admin_verification_queue", { p_view: view, p_q: q || null, p_offset: (page - 1) * PAGE, p_limit: PAGE }),
   ]);
+  const counts = (countsRes.data ?? {}) as Partial<Record<QueueView, number>>;
+  const rows = (queueRes.data ?? []) as QueueRow[];
+  const total = rows[0]?.total ?? 0;
 
-  let listQuery = supabase
-    .from("profiles")
-    .select("*")
-    .eq("verification_status", active.status)
-    .order("created_at", { ascending: false });
-  // Pending and rejected include students; the verified list is alumni.
-  if (active.key === "verified") {
-    listQuery = listQuery.eq("user_type", "alumni");
-  }
-  const { data: members } = await listQuery.returns<Profile[]>();
-  const memberList = members ?? [];
-
-  // How each member signed up (Google, LinkedIn or email), so accounts made
-  // with any email address stand out for a closer look.
-  const methods: Record<string, { provider: string; email: string | null; confirmed: boolean }> = {};
-  if (memberList.length && active.key !== "verified") {
-    const { data: rows } = await supabase.rpc("admin_signin_methods", { p_ids: memberList.map((m) => m.id) });
-    for (const r of (rows ?? []) as { id: string; provider: string; email: string | null; email_confirmed: boolean }[])
-      methods[r.id] = { provider: r.provider, email: r.email, confirmed: r.email_confirmed };
-  }
-
-  // How each member did the verification step (0053): LinkedIn linked, with
-  // what LinkedIn shared, or a document. Missing before the migration: then
-  // the list simply shows no method.
-  let verifyMethods: Record<string, VerifyMethod> | undefined;
-  if (memberList.length && active.key !== "verified") {
-    const { data: rows, error: vmError } = await supabase.rpc("admin_verification_methods", {
-      p_ids: memberList.map((m) => m.id),
-    });
-    if (!vmError) {
-      const found: Record<string, VerifyMethod> = {};
-      for (const r of (rows ?? []) as (VerifyMethod & { id: string })[]) found[r.id] = r;
-      verifyMethods = found;
-    }
-  }
-
-  // Proof documents (ID cards, fee receipts, transcripts) sit in a private
-  // bucket. Admins get links that expire in 10 minutes; nothing is public.
-  const proofs: Record<string, ProofDoc[]> = {};
-  if (memberList.length && active.key !== "verified") {
-    const { data: docs } = await supabase
+  // Proof files: listed here; each opens through /admin/review/proof/<id>,
+  // which logs the view and hands out a link valid for one minute.
+  const docs: Record<string, QueueDoc[]> = {};
+  if (rows.length && view !== "verified") {
+    const { data } = await supabase
       .from("verification_documents")
-      .select("id, member_id, kind, path, file_name, mime_type, size_bytes, created_at")
-      .in("member_id", memberList.map((m) => m.id))
+      .select("id, member_id, kind, file_name, mime_type, size_bytes, created_at")
+      .in("member_id", rows.map((r) => r.id))
       .order("created_at", { ascending: true });
-    const rows = (docs ?? []) as (Omit<ProofDoc, "url"> & { member_id: string; path: string })[];
-    const signed = new Map<string, string>();
-    if (rows.length) {
-      const { data: urls } = await supabase.storage
-        .from("verification-proofs")
-        .createSignedUrls(rows.map((r) => r.path), 600);
-      for (const u of urls ?? []) if (u.path && u.signedUrl) signed.set(u.path, u.signedUrl);
-    }
-    for (const r of rows) {
-      (proofs[r.member_id] ??= []).push({
-        id: r.id,
-        kind: r.kind,
-        file_name: r.file_name,
-        mime_type: r.mime_type,
-        size_bytes: r.size_bytes,
-        created_at: r.created_at,
-        url: signed.get(r.path) ?? null,
-      });
-    }
+    for (const d of (data ?? []) as (QueueDoc & { member_id: string })[]) (docs[d.member_id] ??= []).push(d);
   }
 
-  const [careersEnabled, blogEnabled, verifyRequired] = await Promise.all([
-    getCareersEnabled(),
-    getBlogEnabled(),
-    getVerificationStepRequired(),
-  ]);
-
-  // Contact info lives in member_contacts now; admins may read all of it.
-  const contacts: Record<
-    string,
-    { personal_email: string | null; college_email: string | null }
-  > = {};
-  if (memberList.length) {
-    const { data: contactRows } = await supabase
-      .from("member_contacts")
-      .select("member_id, personal_email, college_email")
-      .in(
-        "member_id",
-        memberList.map((m) => m.id)
-      );
-    for (const c of contactRows ?? [])
-      contacts[c.member_id as string] = {
-        personal_email: (c.personal_email as string) ?? null,
-        college_email: (c.college_email as string) ?? null,
-      };
-  }
-
-  const stats: {
-    label: string;
-    value: number;
-    href: string;
-    tone?: "accent";
-  }[] = [
-    {
-      label: "Pending review",
-      value: counts.pending,
-      href: "/admin/review?tab=pending",
-      tone: counts.pending > 0 ? "accent" : undefined,
-    },
-    { label: "Verified alumni", value: counts.verified, href: "/admin/review?tab=verified" },
-    { label: "Upcoming events", value: eventsUpcoming, href: "/admin/events" },
-    { label: "Gallery photos", value: galleryTotal, href: "/admin/gallery" },
-  ];
+  const qs = (patch: Record<string, string | undefined>) => {
+    const next: Record<string, string | undefined> = { tab: view, q: q || undefined, ...patch };
+    const s = Object.entries(next)
+      .filter(([, v]) => v)
+      .map(([k, v]) => `${k}=${encodeURIComponent(v!)}`)
+      .join("&");
+    return `/admin/review${s ? `?${s}` : ""}`;
+  };
+  const active = VIEWS.find((v) => v.key === view)!;
 
   return (
     <>
-      <h1 className="slash font-display text-[clamp(2rem,5vw,3rem)] leading-[1.02] tracking-tight text-ink">
-        Overview.
-      </h1>
-      <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-ink/70">
-        Review members who signed up without a college address: people who
-        joined with Google, LinkedIn or any email. Approving adds
-        them to the directory; rejecting hides them with an optional note.
-      </p>
+      <AdminHeader
+        title="Verification queue"
+        lead="Members who did not sign up with a college address. Check what they sent, then approve or reject. Approving adds them to the directory and deletes their proof files; rejecting needs a reason, which the member sees. Every member is told by notification and email."
+      />
 
-      {/* Stat cards */}
-      <div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map((s) => (
-          <Link
-            key={s.label}
-            href={s.href}
-            className="rounded-xl border border-gold/25 bg-ivory-dim/50 p-4 transition-colors hover:border-oxblood/40 hover:bg-ivory-dim"
-          >
-            <p
-              className={`font-display text-3xl ${
-                s.tone === "accent" ? "text-accent" : "text-ink"
-              }`}
-            >
-              {s.value}
-            </p>
-            <p className="mt-1 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink/70">
-              {s.label}
-            </p>
+      <nav aria-label="Queue" className="mb-4 flex flex-wrap gap-1.5">
+        {VIEWS.map((v) => (
+          <Link key={v.key} href={qs({ tab: v.key, page: undefined })} data-active={view === v.key} aria-current={view === v.key ? "page" : undefined} className="chip">
+            {v.label}
+            <span className="ml-1.5 font-mono text-xs">{counts[v.key] ?? 0}</span>
           </Link>
         ))}
-      </div>
+      </nav>
+      <p className="mb-4 text-sm text-ink/75">{active.hint}</p>
 
-      {/* Tabs */}
-      <div className="mt-10 flex flex-wrap gap-1 border-b border-gold/30">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={`/admin/review?tab=${t.key}`}
-            className={`-mb-px border-b-2 px-4 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.12em] transition-colors ${
-              active.key === t.key
-                ? "border-oxblood text-oxblood"
-                : "border-transparent text-ink/70 hover:text-oxblood"
-            }`}
-          >
-            {t.label}
-            <span className="ml-2 text-ink/70">{counts[t.key]}</span>
+      <form action="/admin/review" className="mb-5 flex flex-wrap items-end gap-3">
+        <input type="hidden" name="tab" value={view} />
+        <label className="min-w-[14rem] flex-1">
+          <span className="field-label">Search by name, email or USN</span>
+          <input name="q" defaultValue={q} className="field" maxLength={80} />
+        </label>
+        <button className="btn btn-sm h-11">Search</button>
+        {q && (
+          <Link href={qs({ q: undefined, page: undefined })} className="btn btn-ghost btn-sm h-11">
+            Clear
           </Link>
-        ))}
-      </div>
+        )}
+      </form>
 
-      <div className="mt-8">
-        <AdminList
-          members={memberList}
-          contacts={contacts}
-          methods={methods}
-          proofs={proofs}
-          verifyMethods={verifyMethods}
-          tab={active.key}
-        />
-      </div>
+      {queueRes.error ? (
+        <p role="alert" className="rounded-md border border-ink/15 bg-paper px-5 py-4 text-sm text-pin">
+          The queue could not be loaded: {queueRes.error.message}
+        </p>
+      ) : (
+        <VerificationQueue key={`${view}:${q}:${page}`} rows={rows} docs={docs} view={view} isAdmin={isAdmin} meId={me.id} />
+      )}
 
-      {/* Site settings */}
-      <div className="mt-16 border-t border-gold/25 pt-10">
-        <h2 className="font-display text-2xl text-ink md:text-3xl">
-          Site settings
-        </h2>
-        <div className="mt-6 flex flex-col gap-5">
-          <CareersToggle enabled={careersEnabled} />
-          <BlogToggle enabled={blogEnabled} />
-          <VerificationStepToggle enabled={verifyRequired} />
-        </div>
-      </div>
+      {total > PAGE && (
+        <nav aria-label="Pages" className="mt-6 flex items-center justify-between text-sm">
+          {page > 1 ? (
+            <Link href={qs({ page: String(page - 1) })} className="btn btn-ghost btn-sm">
+              Previous
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span className="text-ink/75">
+            Page {page} of {Math.ceil(total / PAGE)} · {total} member{total === 1 ? "" : "s"}
+          </span>
+          {page * PAGE < total ? (
+            <Link href={qs({ page: String(page + 1) })} className="btn btn-ghost btn-sm">
+              Next
+            </Link>
+          ) : (
+            <span />
+          )}
+        </nav>
+      )}
     </>
   );
 }

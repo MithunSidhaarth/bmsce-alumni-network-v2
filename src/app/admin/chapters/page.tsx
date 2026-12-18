@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Panel, Pill, table } from "@/components/v2/admin/ui";
 import { importStarterContent, saveChapter, setChapterArchived, setChapterLead } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import type { Chapter } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Chapters · Admin" };
@@ -13,7 +13,7 @@ const REGIONS = ["Asia", "North America", "Europe", "Australia", "Africa", "Sout
 
 export default async function ChaptersAdmin({ searchParams }: { searchParams: Promise<{ edit?: string; find?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPage("/admin/chapters");
   const [{ data: rows }, { data: counts }] = await Promise.all([
     supabase.from("chapters").select("*").order("status").order("name"),
     supabase.rpc("chapter_member_counts"),

@@ -12,6 +12,7 @@ import {
 } from "@/lib/resizeImage";
 import type { GalleryPhoto } from "@/lib/types";
 import { said } from "@/lib/fail";
+import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 // Caps how many files upload at once so a huge batch doesn't hammer the
 // browser or Supabase's API simultaneously — comfortably handles hundreds
@@ -48,6 +49,8 @@ export default function GalleryAdmin({
   const [failed, setFailed] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const uploadFiles = useCallback(async (files: File[]) => {
@@ -126,13 +129,19 @@ export default function GalleryAdmin({
     uploadFiles(Array.from(e.dataTransfer.files));
   };
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
+    const ok = await confirm({
+      title: "Delete this photo?",
+      body: "It is removed from the public gallery and its files are deleted. This cannot be undone.",
+      confirmLabel: "Delete photo",
+      tone: "danger",
+    });
+    if (!ok) return;
     setDeleting(id);
+    setDeleteError(null);
     deleteGalleryPhoto(id)
       .then(() => setPhotos((cur) => cur.filter((p) => p.id !== id)))
-      .catch(() => {
-        // leave it in the list; the admin can retry
-      })
+      .catch((err) => setDeleteError(said(err) ?? "Could not delete that photo. Try again."))
       .finally(() => setDeleting(null));
   };
 
@@ -210,6 +219,11 @@ export default function GalleryAdmin({
           <h2 className="font-display text-2xl text-ink">
             {photos.length} {photos.length === 1 ? "photo" : "photos"}
           </h2>
+          {deleteError && (
+            <p role="alert" className="mt-2 text-sm font-semibold text-pin">
+              {deleteError}
+            </p>
+          )}
           <div className="mt-5 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
             {photos.map((p) => (
               <div
@@ -227,8 +241,8 @@ export default function GalleryAdmin({
                   type="button"
                   onClick={() => remove(p.id)}
                   disabled={deleting === p.id}
-                  aria-label="Delete photo"
-                  className="absolute right-1.5 top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-ink/70 text-ivory opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 disabled:opacity-60"
+                  aria-label={`Delete photo${p.caption ? `: ${p.caption}` : ""}`}
+                  className="keep-dark absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-brand-ink text-lg text-white shadow transition-opacity focus-visible:opacity-100 disabled:opacity-60 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
                 >
                   ×
                 </button>
@@ -237,6 +251,7 @@ export default function GalleryAdmin({
           </div>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

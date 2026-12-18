@@ -2,10 +2,10 @@ import { longDate } from "@/lib/format";
 import type { Metadata } from "next";
 import Link from "next/link";
 import ReportActions from "./ReportActions";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/staff";
 
 export const metadata: Metadata = {
-  title: "Admin · Reports: BMSCE Alumni Network",
+  title: "Reports · Admin",
 };
 
 export const dynamic = "force-dynamic";
@@ -37,7 +37,7 @@ const TYPE_LABEL: Record<TargetType, string> = {
 const snippet = (s: string | null | undefined, n = 90) => (s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
 
 export default async function AdminReportsPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdminPage("/admin/reports");
 
   const { data: reports } = await supabase
     .from("reports")
@@ -122,8 +122,8 @@ export default async function AdminReportsPage() {
         Flagged content.
       </h1>
       <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-ink/70">
-        Open reports from members. Check the item, then choose one outcome: dismiss it, note that you reviewed it, warn
-        the member, suspend them or ban them. Every outcome is saved with your note and shows in the audit log.
+        Open reports from members. Check the item, then choose one outcome: dismiss it, note that you reviewed it, hide the
+        post or reply, warn the member, suspend them or ban them. Every outcome is saved with your note and shows in the audit log.
       </p>
 
       {list.length === 0 ? (
@@ -179,7 +179,7 @@ export default async function AdminReportsPage() {
                     Reported by {r.reporter_id ? nameById.get(r.reporter_id) || "a member" : "a former member"} · {longDate(r.created_at)}
                   </p>
                 </div>
-                <ReportActions id={r.id} canActOnMember={canActOnMember} />
+                <ReportActions id={r.id} canActOnMember={canActOnMember} canHide={r.target_type === "post" || r.target_type === "comment"} />
               </li>
             );
           })}

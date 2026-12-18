@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useRef, useState, type ReactNode } from "react";
 import { useFormStatus } from "react-dom";
+import { ConfirmDialog } from "@/components/admin/ConfirmDialog";
 
 export type ActionState = { ok?: string; error?: string } | null;
 export type FormAction = (prev: ActionState, data: FormData) => Promise<ActionState>;
@@ -47,6 +48,8 @@ export function Submit({
   children,
   className = "btn btn-sm",
   confirm,
+  confirmLabel,
+  danger,
   name,
   value,
 }: {
@@ -54,22 +57,50 @@ export function Submit({
   className?: string;
   /** Ask before submitting (destructive or far-reaching actions). */
   confirm?: string;
+  /** The confirm button's text; defaults to the button's own text when it is a string. */
+  confirmLabel?: string;
+  /** Red confirm button: deletes, bans and anything that cannot be undone. */
+  danger?: boolean;
   name?: string;
   value?: string;
 }) {
   const { pending } = useFormStatus();
+  const [asking, setAsking] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <button
-      type="submit"
-      name={name}
-      value={value}
-      disabled={pending}
-      className={className}
-      onClick={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
-      }}
-    >
-      {pending ? "Working" : children}
-    </button>
+    <>
+      <button
+        ref={button}
+        type="submit"
+        name={name}
+        value={value}
+        disabled={pending}
+        className={className}
+        onClick={(e) => {
+          if (!confirm) return;
+          e.preventDefault();
+          setAsking(true);
+        }}
+      >
+        {pending ? "Working" : children}
+      </button>
+      {confirm && (
+        <ConfirmDialog
+          open={asking}
+          title={confirm}
+          confirmLabel={confirmLabel ?? (typeof children === "string" ? children : "Confirm")}
+          tone={danger || /btn-danger|text-pin/.test(className) ? "danger" : "default"}
+          onClose={(ok) => {
+            setAsking(false);
+            const b = button.current;
+            if (ok && b?.form) {
+              // Submit with this button as the submitter, so its name/value go
+              // along. requestSubmit does not fire this click handler again.
+              b.form.requestSubmit(b);
+            }
+          }}
+        />
+      )}
+    </>
   );
 }

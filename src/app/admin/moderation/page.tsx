@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Pill, table } from "@/components/v2/admin/ui";
 import { moderateComment, moderatePost } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import { KIND_LABEL } from "@/lib/posts";
 import { shortDate } from "@/lib/format";
 import type { PostKind } from "@/lib/types";
@@ -22,7 +22,7 @@ const one = <T,>(v: T | T[] | null): T | null => (Array.isArray(v) ? (v[0] ?? nu
 export default async function ModerationAdmin({ searchParams }: { searchParams: Promise<{ view?: string }> }) {
   const sp = await searchParams;
   const view = VIEWS.find((v) => v.key === sp.view)?.key ?? "posts";
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPage("/admin/moderation");
   const link = "text-xs font-semibold text-forest underline";
 
   let body;

@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Panel, Pill, table } from "@/components/v2/admin/ui";
 import { deleteArticle, saveArticle } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import { BLOG_CATEGORIES } from "@/lib/blog";
 import { shortDate } from "@/lib/format";
 import type { Article } from "@/lib/types";
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 export default async function BlogAdmin({ searchParams }: { searchParams: Promise<{ edit?: string }> }) {
   const { edit } = await searchParams;
-  const { supabase, me } = await requireAdmin();
+  const { supabase, me } = await requireAdminPage("/admin/blog");
   const { data } = await supabase
     .from("articles")
     .select("id, slug, title, category, status, is_featured, published_at, view_count, reading_minutes, updated_at, author_name")

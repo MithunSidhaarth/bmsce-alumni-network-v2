@@ -1,25 +1,33 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * Record a sensitive admin/owner action in `admin_audit_log`.
+ * Record an admin or verifier action in `admin_audit_log` (shown on
+ * /admin/activity).
  *
- * Best-effort: a logging failure must never block the underlying action, so
- * this swallows errors. Writes go through the `log_admin_action` SECURITY
- * DEFINER function (not a direct table insert) — it re-checks `is_admin()`
- * itself server-side, so this can't be used by a non-admin to spam the log
- * even if they call it directly from the browser console instead of through
- * the app's UI.
+ * Writes go through the `staff_audit` SECURITY DEFINER function (0062), which
+ * re-checks the caller is staff and only accepts short dotted action names
+ * ("member.ban", "gallery.delete"). Before 0062 it falls back to the older
+ * `log_admin_action`. Decisions in the verification queue and event changes
+ * are logged by the database itself.
+ *
+ * Best effort: a logging failure must never undo an action that already
+ * happened, so this never throws.
  */
 export async function logAdminAction(
   supabase: SupabaseClient,
   action: string,
-  target: string | null
+  target: string | null,
+  details?: Record<string, unknown>
 ): Promise<void> {
   try {
-    await supabase.rpc("log_admin_action", {
+    const { error } = await supabase.rpc("staff_audit", {
       p_action: action,
       p_target: target,
+      p_details: details ?? null,
     });
+    if (error && /staff_audit|function|schema cache/i.test(error.message)) {
+      await supabase.rpc("log_admin_action", { p_action: action, p_target: target });
+    }
   } catch {
     // Auditing is observability, not a control — never let it break the action.
   }
