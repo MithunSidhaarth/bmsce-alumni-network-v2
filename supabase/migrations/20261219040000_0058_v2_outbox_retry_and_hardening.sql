@@ -363,14 +363,33 @@ create trigger profiles_photo_url_guard
 
 -- One-off clean-up of values no sign-up or upload could have produced:
 -- anything that is not our storage, a Google picture or a LinkedIn picture.
--- (Google and LinkedIn pictures from sign-up stay.)
+-- (Google and LinkedIn pictures from sign-up stay.) The old values are kept
+-- in private.photo_url_cleanup so nothing is lost if one turns out to be
+-- genuine; restore with an update from that table.
+create table if not exists private.photo_url_cleanup (
+  id uuid primary key,
+  photo_url text not null,
+  cleaned_at timestamptz not null default now()
+);
+revoke all on private.photo_url_cleanup from public, anon, authenticated;
+
+with bad as (
+  select p.id, p.photo_url from public.profiles p
+   where p.photo_url is not null
+     and not (
+          p.photo_url ~ '^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/avatars/[^"''()\\[:space:]<>]+$'
+       or p.photo_url ~ '^https://lh[0-9]\.googleusercontent\.com/[^"''()\\[:space:]<>]+$'
+       or p.photo_url ~ '^https://media\.licdn\.com/[^"''()\\[:space:]<>]+$')
+), saved as (
+  insert into private.photo_url_cleanup (id, photo_url)
+  select id, photo_url from bad
+  on conflict (id) do nothing
+  returning id
+)
 update public.profiles p
    set photo_url = null
- where p.photo_url is not null
-   and not (
-        p.photo_url ~ '^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/avatars/[^"''()\\[:space:]<>]+$'
-     or p.photo_url ~ '^https://lh[0-9]\.googleusercontent\.com/[^"''()\\[:space:]<>]+$'
-     or p.photo_url ~ '^https://media\.licdn\.com/[^"''()\\[:space:]<>]+$');
+  from bad
+ where p.id = bad.id;
 
 -- ---------------------------------------------------------------------------
 -- job_applications: the poster may change only `status` (security-3 M4).
