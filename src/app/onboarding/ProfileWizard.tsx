@@ -430,7 +430,7 @@ export default function ProfileWizard({
               {saving === "skip" ? "Skipping…" : "Skip for now"}
             </button>
           </div>
-          <p className="mt-3 text-xs text-ink/60">Skip and you can finish it any time from your home page.</p>
+          <p className="mt-3 text-xs text-ink/75">Skip and you can finish it any time from your home page.</p>
           {destination !== "/" && (
             <p className="mt-2 text-xs font-semibold text-ink/70">
               Finish or skip, and we&rsquo;ll take you straight back to where you were going.
@@ -471,7 +471,7 @@ export default function ProfileWizard({
                   </span>
                   <span
                     className={`mt-2 hidden text-xs font-semibold transition-colors sm:block ${
-                      i === step ? "text-ink" : i < step ? "text-ink/60 group-hover:text-blue" : "text-ink/35"
+                      i === step ? "text-ink" : i < step ? "text-ink/75 group-hover:text-blue" : "text-ink/75"
                     }`}
                   >
                     {x.title}
@@ -511,7 +511,7 @@ export default function ProfileWizard({
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={shownPhoto} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <Icon name="user" className="mx-auto h-8 w-8 text-ink/40" />
+                        <Icon name="user" className="mx-auto h-8 w-8 text-ink/75" />
                       )}
                       <span className="absolute inset-0 grid place-items-center bg-brand-ink/55 text-white opacity-0 transition-opacity duration-200 group-hover:opacity-100">
                         <Icon name="image" className="h-5 w-5" />
@@ -519,7 +519,7 @@ export default function ProfileWizard({
                     </button>
                     <div>
                       <p className="text-sm font-semibold">{shownPhoto ? "Looking sharp." : "Add a photo"}</p>
-                      <p className="mt-0.5 text-xs text-ink/60">
+                      <p className="mt-0.5 text-xs text-ink/75">
                         {photoFile ? photoFile.name : shownPhoto && fromProvider ? `From your ${fromProvider} account. Tap to change.` : "JPEG, PNG or WebP, up to 5 MB."}
                       </p>
                       {errors.photo && <p className="mt-1 text-xs text-pin">{errors.photo}</p>}
@@ -797,7 +797,7 @@ export default function ProfileWizard({
                       label="LinkedIn"
                     />
                   </Row>
-                  <p className="py-4 text-xs leading-relaxed text-ink/60">
+                  <p className="py-4 text-xs leading-relaxed text-ink/75">
                     Your email addresses are never shown. Your name, photo, year and branch are always visible to verified members.
                   </p>
                 </div>
@@ -833,7 +833,7 @@ export default function ProfileWizard({
                 </>
               )}
             </button>
-            <button type="button" onClick={skip} disabled={saving !== ""} className="ml-auto text-sm font-semibold text-ink/60 underline-offset-4 transition-colors hover:text-ink hover:underline">
+            <button type="button" onClick={skip} disabled={saving !== ""} className="ml-auto text-sm font-semibold text-ink/75 underline-offset-4 transition-colors hover:text-ink hover:underline">
               {saving === "skip" ? "Skipping…" : "Skip for now"}
             </button>
           </div>
@@ -843,7 +843,7 @@ export default function ProfileWizard({
       {/* The ID card, live. Desktop only: on phones the screens stand alone. */}
       <aside aria-label="Preview" className="ob-still hidden lg:sticky lg:top-24 lg:block">
         {card}
-        <p className="label-mono mt-3 text-center text-ink/60">Your card, live</p>
+        <p className="label-mono mt-3 text-center text-ink/75">Your card, live</p>
       </aside>
     </div>
   );
@@ -867,7 +867,7 @@ function Field({ id, label, required, hint, error, tag, children }: { id: string
       </label>
       {children}
       <p
-        className={`mt-1.5 text-xs transition-colors duration-200 ${error ? "text-pin" : "text-ink/60"}`}
+        className={`mt-1.5 text-xs transition-colors duration-200 ${error ? "text-pin" : "text-ink/75"}`}
         role={error ? "alert" : undefined}
       >
         {error ?? hint ?? ""}
@@ -964,7 +964,7 @@ function Row({ children, preview, muted }: { children: ReactNode; preview: strin
   return (
     <div className="flex flex-col gap-1.5 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
       {children}
-      <span className={`pl-14 text-sm sm:max-w-[45%] sm:truncate sm:pl-0 sm:text-right ${muted ? "italic text-ink/40" : "text-ink/70"}`}>{preview}</span>
+      <span className={`pl-14 text-sm sm:max-w-[45%] sm:truncate sm:pl-0 sm:text-right ${muted ? "italic text-ink/75" : "text-ink/70"}`}>{preview}</span>
     </div>
   );
 }
