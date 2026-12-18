@@ -55,7 +55,7 @@ export default async function BecomeMentorPage() {
                 </p>
                 <Link
                   href="/careers/mentorship"
-                  className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                  className="btn mt-6"
                 >
                   Browse mentors
                 </Link>

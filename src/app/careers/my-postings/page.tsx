@@ -96,7 +96,7 @@ export default async function MyPostingsPage() {
               <Eyebrow>Careers</Eyebrow>
               <Link
                 href="/careers/post"
-                className="rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+                className="btn btn-sm"
               >
                 Post an opening
               </Link>

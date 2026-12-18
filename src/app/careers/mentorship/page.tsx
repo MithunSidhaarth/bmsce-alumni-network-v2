@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import Eyebrow from "@/components/Eyebrow";
 import Reveal from "@/components/Reveal";
 import CareersTabs from "@/components/CareersTabs";
 import MentorList, { type MentorCard } from "@/components/MentorList";
@@ -89,9 +88,7 @@ export default async function MentorshipPage() {
       <main>
         <section id="top">
           <div className="mx-auto max-w-7xl px-6 pb-6 pt-16 md:px-10 md:pb-8 md:pt-24">
-            <Reveal>
-              <Eyebrow>Careers</Eyebrow>
-            </Reveal>
+            <p className="label-mono text-tangerine">Careers</p>
             <Reveal delay={80}>
               <h1 className="slash mt-6 max-w-3xl font-display text-[clamp(2.5rem,7vw,5rem)] leading-[1.02] tracking-tight text-ink">
                 Find a mentor.
@@ -110,7 +107,7 @@ export default async function MentorshipPage() {
                 {canBecomeMentor && (
                   <Link
                     href="/careers/mentorship/become"
-                    className="inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                    className="btn"
                   >
                     {me?.is_mentor ? "Edit mentor profile" : "Become a mentor"}
                   </Link>
@@ -118,9 +115,9 @@ export default async function MentorshipPage() {
                 {me && (
                   <Link
                     href="/careers/mentorship/requests"
-                    className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
+                    className="btn btn-ghost"
                   >
-                    My mentorship →
+                    My mentorship
                   </Link>
                 )}
               </div>

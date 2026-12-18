@@ -75,7 +75,7 @@ export default async function OpeningPage({
               </h1>
               <Link
                 href="/login"
-                className="mt-8 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                className="btn mt-8"
               >
                 Sign in
               </Link>

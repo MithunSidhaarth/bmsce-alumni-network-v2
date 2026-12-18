@@ -177,6 +177,8 @@ export type GalleryPhoto = {
   caption: string | null;
   uploaded_by: string | null;
   uploaded_at: string;
+  /** Year of the event the photo belongs to, when it is linked to one. */
+  year?: number | null;
 };
 
 export type EducationEntry = {

@@ -151,7 +151,7 @@ export default function BecomeMentorForm({ profile }: { profile: Profile }) {
         <button
           type="submit"
           disabled={busy}
-          className="inline-flex items-center justify-center rounded-sm bg-oxblood px-8 py-3.5 font-sans text-[13px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
+          className="btn disabled:opacity-60"
         >
           {busy ? "Saving…" : profile.is_mentor ? "Save changes" : "List me as a mentor"}
         </button>
