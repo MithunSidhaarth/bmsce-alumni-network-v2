@@ -16,7 +16,7 @@ type Claimed = {
   unread: number;
   thread_id: string;
   unsubscribe_token: string;
-  /** Earlier failed attempts (0051); absent before that migration. */
+  /** Earlier failed attempts (migration 0058); absent before it. */
   attempts?: number;
 };
 
