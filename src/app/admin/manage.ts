@@ -581,7 +581,10 @@ export async function sendDigestNow(_: ActionState, d: FormData) {
     const r = await sendDigest(supabase, { secret: null, digestId: id });
     await logAdminAction(supabase, "digest.send", id);
     if (!r.sent) throw fail(r.reason);
-    return `Sent to ${r.delivered} subscriber${r.delivered === 1 ? "" : "s"}${r.failed ? `, ${r.failed} failed` : ""}.`;
+    const done = `Sent to ${r.delivered} subscriber${r.delivered === 1 ? "" : "s"}${r.failed ? `, ${r.failed} failed` : ""}`;
+    return r.paused
+      ? `${done} so far. ${r.remaining} still to go: the next daily run continues it, or press Resume sending.`
+      : `${done}.`;
   });
 }
 

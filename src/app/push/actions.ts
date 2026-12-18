@@ -13,7 +13,14 @@ import { dispatchAdminAlerts } from "@/lib/adminAlerts";
  * and when the app opens. It runs after the response, so nothing waits on it.
  */
 export async function flushPush(): Promise<void> {
-  await actionMember();
+  const { supabase, user } = await actionMember();
+  // Every call runs three dispatchers after the response, so cap how often
+  // one member can trigger them (the cron sweeps the outboxes anyway).
+  try {
+    await rateLimit(supabase, `pushflush:${user.id}`, 60, 3600);
+  } catch {
+    return;
+  }
   after(() => Promise.all([dispatchPush(), dispatchMessageEmails(), dispatchAdminAlerts()]));
 }
 

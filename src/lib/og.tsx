@@ -33,6 +33,9 @@ const STORAGE = (() => {
   }
 })();
 
+const MAX_BYTES = 8_000_000;
+const MAX_PIXELS = 40_000_000;
+
 /**
  * A picture as a JPEG data URI, sized for a card. Only this site's own files
  * (under /public) and its own storage are read; anything else gives null and
@@ -47,12 +50,17 @@ export async function ogPicture(src: string | null | undefined, box = 760): Prom
       raw = await readFile(join(process.cwd(), "public", src));
     } else {
       if (!STORAGE || !src.startsWith(`${STORAGE}/storage/v1/object/public/`)) return null;
-      const res = await fetch(src, { signal: AbortSignal.timeout(4000) });
+      const res = await fetch(src, { signal: AbortSignal.timeout(4000), cache: "no-store" });
       if (!res.ok) return null;
+      const declared = Number(res.headers.get("content-length") ?? "0");
+      if (declared > MAX_BYTES) return null;
       raw = Buffer.from(await res.arrayBuffer());
-      if (raw.length > 8_000_000) return null;
+      if (raw.length > MAX_BYTES) return null;
     }
-    const jpeg = await sharp(raw).rotate().resize(box, box, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
+    // limitInputPixels: a small file can still declare a huge canvas (a
+    // decompression bomb). 40 MP covers any phone photo; anything larger is
+    // refused before it is decoded. sequentialRead keeps memory flat.
+    const jpeg = await sharp(raw, { limitInputPixels: MAX_PIXELS, sequentialRead: true }).rotate().resize(box, box, { fit: "inside", withoutEnlargement: true }).flatten({ background: "#ffffff" }).jpeg({ quality: 82 }).toBuffer();
     return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
   } catch {
     return null;

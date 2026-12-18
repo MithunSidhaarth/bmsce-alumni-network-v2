@@ -14,6 +14,8 @@
  * Fills its parent (the parent supplies size, shape, and overflow), matching
  * the `h-full w-full object-cover` <img> pattern it replaces.
  */
+const SAFE_SRC = /^(?:https:\/\/|\/(?![/\\])|blob:|data:image\/)[^\s"'()\\]+$/;
+
 export default function MemberPhoto({
   src,
   alt = "",
@@ -24,6 +26,11 @@ export default function MemberPhoto({
   className?: string;
 }) {
   const labelled = alt.trim().length > 0;
+  // photo_url is member-written text that ends up inside CSS url("…"). Only
+  // plain https, same-site, blob: or data:image values are drawn, and never
+  // one that could close the url() and add another (quotes, parens,
+  // backslashes, whitespace).
+  const safe = SAFE_SRC.test(src) ? src : "";
   return (
     <div
       {...(labelled
@@ -33,7 +40,7 @@ export default function MemberPhoto({
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
       className={`${className} bg-cover bg-center bg-no-repeat`}
-      style={{ backgroundImage: `url("${src}")` }}
+      style={safe ? { backgroundImage: `url("${safe}")` } : undefined}
     />
   );
 }

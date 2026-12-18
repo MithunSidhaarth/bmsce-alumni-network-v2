@@ -9,6 +9,9 @@ import { clockTime, shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Email digests · Admin" };
 export const dynamic = "force-dynamic";
+// "Send now" / "Resume sending" run as server actions on this page; the
+// sender pauses itself at ~270 s and leaves the rest for the next run.
+export const maxDuration = 300;
 
 const STATUS: Record<string, { tone: "good" | "warn" | "bad" | "neutral"; label: string }> = {
   draft: { tone: "neutral", label: "Draft" },
@@ -21,7 +24,14 @@ const STATUS: Record<string, { tone: "good" | "warn" | "bad" | "neutral"; label:
 type Digest = {
   id: string; subject: string; preheader: string | null; intro: string | null; article_ids: string[]; status: string;
   scheduled_at: string | null; sent_at: string | null; recipients: number; delivered: number; failed: number; last_error: string | null; created_at: string;
+  claimed_at?: string | null;
 };
+
+// A digest in 'sending' whose sender paused or stopped heart-beating (15 min,
+// matching digest_claim) can be resumed; the rest is still going out.
+const STALE_MS = 15 * 60 * 1000;
+const resumable = (d: Digest) =>
+  d.status === "sending" && (!d.claimed_at || Date.now() - new Date(d.claimed_at).getTime() > STALE_MS);
 
 // yyyy-mm-ddThh:mm in India time, for <input type="datetime-local">.
 const istLocal = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 16);
@@ -108,6 +118,14 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
                 <AdminForm action={sendDigestNow} hidden={{ id: editing.id }}>
                   <Submit confirm={`Send this digest to ${count("subscribed")} subscriber(s) now? This cannot be undone.`}>Send now</Submit>
                 </AdminForm>
+              )}
+              {resumable(editing) && (
+                <AdminForm action={sendDigestNow} hidden={{ id: editing.id }}>
+                  <Submit confirm="Resume sending this digest? Only subscribers who have not received it yet are emailed.">Resume sending</Submit>
+                </AdminForm>
+              )}
+              {editing.status === "sending" && !resumable(editing) && (
+                <p className="text-sm text-ink/70">Sending now. If it stops part-way it can be resumed here after 15 minutes, and the daily run picks it up automatically.</p>
               )}
               {editing.status !== "sending" && (
                 <AdminForm action={deleteDigest} hidden={{ id: editing.id }}>

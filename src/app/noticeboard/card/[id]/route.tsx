@@ -7,7 +7,17 @@ import type { NoticeCard } from "@/lib/types";
 // only what a signed-out visitor could see anyway is ever drawn.
 export const dynamic = "force-dynamic";
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  // The card takes no options. A query string would only defeat the CDN cache
+  // (?x=<random> on every request re-runs the feed, the storage fetch and the
+  // render), so send it to the plain URL, which is cached.
+  const url = new URL(req.url);
+  if (url.search) {
+    return new Response(null, {
+      status: 308,
+      headers: { location: url.pathname, "cache-control": "public, max-age=86400" },
+    });
+  }
   const { id } = await params;
   const { data } = /^[0-9a-f-]{36}$/.test(id) ? await serverClient().rpc("noticeboard_feed", { p_limit: 400 }) : { data: null };
   const card = ((data ?? []) as NoticeCard[]).find((c) => c.id === id);
