@@ -32,13 +32,16 @@ export default async function EventsPage() {
   const supabase = await createClient();
 
   const nowIso = new Date().toISOString();
+  // An event stays listed while it is on: until its check-in closes, or for
+  // six hours after it starts when no check-in window is set.
+  const ongoingIso = new Date(Date.now() - 6 * 3600 * 1000).toISOString();
   const [{ data: events }, { data: posts }, userRes, countsRes] = await Promise.all([
     supabase
       .from("events")
       .select(
         "id, title, description, event_date, location, country, state, cover_image_url, rsvp_url, created_by, created_at"
       )
-      .gte("event_date", nowIso)
+      .or(`event_date.gte.${ongoingIso},checkin_closes_at.gte.${nowIso}`)
       .order("event_date", { ascending: true })
       .returns<EventRow[]>(),
     supabase
