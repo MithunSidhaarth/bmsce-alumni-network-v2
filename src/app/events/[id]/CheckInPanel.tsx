@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import Avatar from "@/components/v2/Avatar";
 import Icon from "@/components/v2/Icon";
-import { clockTime, seeded } from "@/lib/format";
-import { attendeeLine, type Attendee } from "@/lib/eventCheckin";
+import { clockTime } from "@/lib/format";
+import { attendeeLine, PHOTO_COLUMNS, type Attendee, type EventPhoto } from "@/lib/eventCheckin";
+import { PhotoDialog, PhotoWall } from "./EventPhotos";
 
 const POLL_MS = 15_000;
 
@@ -32,6 +33,8 @@ export default function CheckInPanel({
   initialCount,
   initialMine,
   initialAttendees,
+  initialPhotos,
+  userId,
   serverNow,
   signedIn,
   canCheckIn,
@@ -47,6 +50,9 @@ export default function CheckInPanel({
   initialCount: number;
   initialMine: string | null;
   initialAttendees: Attendee[];
+  initialPhotos: EventPhoto[];
+  /** The signed-in member, or null. */
+  userId: string | null;
   serverNow: number;
   signedIn: boolean;
   /** Signed in, onboarded, not suspended or banned. */
@@ -67,6 +73,8 @@ export default function CheckInPanel({
   const [error, setError] = useState<string | null>(null);
   const [fresh, setFresh] = useState<Set<string>>(() => new Set());
   const [justNow, setJustNow] = useState(false);
+  const [photos, setPhotos] = useState<EventPhoto[]>(initialPhotos);
+  const [dialog, setDialog] = useState<null | "ask" | "pick">(null);
   const cta = useRef<HTMLDivElement>(null);
   const known = useRef<Set<string>>(new Set(initialAttendees.map((a) => a.member_id)));
 
@@ -77,10 +85,19 @@ export default function CheckInPanel({
   const refresh = useCallback(async () => {
     setNow(Date.now());
     if (canSeeWall) {
-      const [{ data: rows }, { data: n }] = await Promise.all([
+      const [{ data: rows }, { data: n }, { data: pics }] = await Promise.all([
         supabase.rpc("event_attendance", { p_event: eventId, p_limit: 500 }),
         supabase.rpc("event_checkin_count", { p_event: eventId }),
+        supabase
+          .from("gallery_photos")
+          .select(PHOTO_COLUMNS)
+          .eq("event_id", eventId)
+          .eq("source", "member")
+          .eq("hidden", false)
+          .order("uploaded_at", { ascending: false })
+          .limit(60),
       ]);
+      if (Array.isArray(pics)) setPhotos(pics as EventPhoto[]);
       if (Array.isArray(rows)) {
         const list = rows as Attendee[];
         const added = list.filter((a) => !known.current.has(a.member_id)).map((a) => a.member_id);
@@ -134,6 +151,7 @@ export default function CheckInPanel({
     setMine(r.checked_in_at ?? new Date().toISOString());
     if (typeof r.count === "number") setCount(r.count);
     setJustNow(true);
+    setDialog("ask");
     try {
       navigator.vibrate?.(40);
     } catch {
@@ -175,8 +193,7 @@ export default function CheckInPanel({
       {/* The call to action, or where things stand */}
       <div ref={cta} id="checkin" className="mt-7 scroll-mt-24">
         {mine ? (
-          <div className="sheet relative max-w-xl px-5 pb-5 pt-6 text-ink">
-            <span className="pin" aria-hidden="true" />
+          <div className="sheet relative max-w-xl px-5 pb-5 pt-5 text-ink">
             <p>
               <span className={`stamp text-forest ${justNow ? "motion-safe:animate-[var(--animate-pin-pop)]" : ""}`}>
                 <Icon name="check" className="h-3.5 w-3.5" /> Checked in
@@ -185,8 +202,13 @@ export default function CheckInPanel({
             <p className="mt-4 font-display text-2xl leading-tight md:text-3xl">
               You&rsquo;re checked in at {clockTime(mine)}.
             </p>
-            <p className="hand mt-2 text-[1.5rem] text-red">Welcome home.</p>
-            <p className="mt-2 text-sm text-ink/70">Your card is on the wall below, so your batchmates can find you.</p>
+            <p className="serif-accent mt-1 text-[1.4rem] text-red">Welcome home.</p>
+            <p className="mt-2 text-sm text-ink/75">Your card is on the wall below, so your batchmates can find you.</p>
+            {userId && canCheckIn && (
+              <button type="button" className="btn mt-4 min-h-12 w-full sm:w-auto" onClick={() => setDialog("pick")}>
+                <Icon name="image" className="h-5 w-5" /> Post a photo
+              </button>
+            )}
           </div>
         ) : phase === "before" ? (
           <div className="inline-flex flex-col gap-1 rounded-box border border-white/25 bg-white/10 px-5 py-4 text-white">
@@ -245,7 +267,7 @@ export default function CheckInPanel({
             Who&rsquo;s <span className="serif-accent">here</span>
           </h2>
           {canSeeWall && people.length > 0 && (
-            <span className="label-mono text-white/60">Newest first · updates live</span>
+            <span className="label-mono text-white/75">Newest first · updates live</span>
           )}
         </div>
 
@@ -259,21 +281,18 @@ export default function CheckInPanel({
             to see which of your batchmates are on campus.
           </p>
         ) : people.length === 0 ? (
-          <p className="hand mt-6 text-[1.6rem] text-white/80">
+          <p className="serif-accent mt-6 text-[1.4rem] text-white/85">
             {phase === "after" ? "Nobody checked in this time." : "The wall is waiting for its first card. Be the one."}
           </p>
         ) : (
-          <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-7 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+          <ul className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
             {people.map((a) => {
-              const tilt = (seeded(a.member_id) - 0.5) * 4;
               const line = attendeeLine(a);
               return (
                 <li
                   key={a.member_id}
-                  className={`sheet relative flex flex-col items-center px-3 pb-4 pt-6 text-center text-ink ${fresh.has(a.member_id) ? "motion-safe:animate-[var(--animate-pin-drop)]" : ""}`}
-                  style={{ transform: `rotate(${tilt.toFixed(2)}deg)` }}
+                  className={`sheet relative flex flex-col items-center px-3 pb-4 pt-5 text-center text-ink ${fresh.has(a.member_id) ? "motion-safe:animate-[var(--animate-rise)]" : ""}`}
                 >
-                  <span className="pin" aria-hidden="true" style={{ "--pin": seeded(a.member_id, 7) > 0.5 ? "var(--color-blue)" : "var(--color-pin)" } as CSSProperties} />
                   <Avatar name={a.full_name} src={a.avatar_url} size={64} />
                   <p className="mt-3 flex items-center justify-center gap-1 font-display text-[1.05rem] font-bold leading-tight [overflow-wrap:anywhere]">
                     <span>{a.full_name || "A member"}</span>
@@ -285,13 +304,48 @@ export default function CheckInPanel({
                     )}
                   </p>
                   {line && <p className="mt-1 text-xs leading-snug text-ink/70">{line}</p>}
-                  <p className="label-mono mt-2 text-[0.65rem] text-ink/50">{clockTime(a.checked_in_at).replace(" IST", "")}</p>
+                  <p className="label-mono mt-2 text-[0.7rem] text-ink/70">{clockTime(a.checked_in_at).replace(" IST", "")}</p>
                 </li>
               );
             })}
           </ul>
         )}
       </div>
+
+      {/* Photos from the day */}
+      {canSeeWall && (photos.length > 0 || (mine && canCheckIn)) && (
+        <div className="mt-14">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 className="font-display text-3xl leading-none text-white md:text-4xl">
+              Photos from <span className="serif-accent">the day</span>
+            </h2>
+            {mine && canCheckIn && userId && (
+              <button type="button" className="btn btn-paper btn-sm min-h-11" onClick={() => setDialog("pick")}>
+                <Icon name="plus" className="h-4 w-4" /> Post a photo
+              </button>
+            )}
+          </div>
+          <div className="mt-6">
+            {photos.length === 0 ? (
+              <p className="text-white/80">No photos yet. Yours could be the first.</p>
+            ) : (
+              <PhotoWall photos={photos} userId={userId} supabase={supabase} onChanged={() => void refresh()} />
+            )}
+          </div>
+        </div>
+      )}
+
+      {userId && (
+        <PhotoDialog
+          open={dialog !== null}
+          mode={dialog ?? "pick"}
+          onClose={() => setDialog(null)}
+          onPosted={() => void refresh()}
+          supabase={supabase}
+          eventId={eventId}
+          userId={userId}
+        />
+      )}
     </div>
   );
 }
