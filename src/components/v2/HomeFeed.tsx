@@ -14,6 +14,7 @@ import EmptyState from "./EmptyState";
 import EventStub from "./EventStub";
 import LiveFeedPin from "./LiveFeedPin";
 import TransitionLink from "./vt/TransitionLink";
+import { profileRows } from "@/lib/profileRows";
 
 const FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "Everything" },
@@ -109,10 +110,9 @@ export default async function HomeFeed({
       .order("created_at", { ascending: false })
       .limit(4),
     verified ? supabase.rpc("people_you_may_know", { p_limit: 4 }) : Promise.resolve({ data: [] }),
-    supabase
-      .from("profiles")
-      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date")
+    profileRows(supabase)
       .eq("id", me.id)
+      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date")
       .maybeSingle(),
   ]);
 

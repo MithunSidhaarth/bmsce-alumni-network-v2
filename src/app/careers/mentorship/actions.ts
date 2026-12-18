@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { rateLimit } from "@/lib/rateLimit";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
 import { fail } from "@/lib/fail";
+import { profileRows } from "@/lib/profileRows";
 
 async function currentProfile() {
   const supabase = await createClient();
@@ -13,10 +14,9 @@ async function currentProfile() {
   } = await supabase.auth.getUser();
   if (!user) throw fail("You need to be signed in.");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   if (!profile) throw fail("Complete your profile first.");

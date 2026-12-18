@@ -22,7 +22,7 @@ export default async function ThreadPage({ params }: { params: Promise<{ id: str
 
   const [other, messages, myBlock, blocked] = await Promise.all([
     supabase
-      .from("profiles")
+      .from("member_directory")
       .select("id, full_name, photo_url, user_type, graduation_year, job_title, company, privacy")
       .eq("id", otherId)
       .maybeSingle(),

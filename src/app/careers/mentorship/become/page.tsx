@@ -7,6 +7,7 @@ import Eyebrow from "@/components/Eyebrow";
 import BecomeMentorForm from "./BecomeMentorForm";
 import { createClient } from "@/lib/supabase/server";
 import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Become a Mentor: BMSCE Alumni Network",
@@ -21,10 +22,9 @@ export default async function BecomeMentorPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   if (!profile || !profile.onboarded) redirect("/onboarding");

@@ -8,6 +8,7 @@ import ProfileNudge from "@/components/v2/ProfileNudge";
 import AlumniDayBanner from "@/components/v2/AlumniDayBanner";
 import VerifyNudge from "@/components/v2/VerifyNudge";
 import { getMe } from "@/lib/me";
+import { profileRows } from "@/lib/profileRows";
 
 // Auth state decides which homepage is served, so this renders per request.
 export const dynamic = "force-dynamic";
@@ -32,10 +33,9 @@ export default async function Home({
   if (user && me?.onboarded) {
     // A member who skipped the signup profile step is offered it again here.
     // Read on its own so a database without the column yet changes nothing.
-    const { data: extra } = await supabase
-      .from("profiles")
-      .select("profile_completed_at, photo_url, graduation_year, degree, branch, current_city, linkedin_url")
+    const { data: extra } = await profileRows(supabase)
       .eq("id", me.id)
+      .select("profile_completed_at, photo_url, graduation_year, degree, branch, current_city, linkedin_url")
       .maybeSingle<Record<string, string | number | null>>();
     const parts = extra ? ["photo_url", "graduation_year", "degree", "branch", "current_city", "linkedin_url"] : [];
     const done = parts.filter((k) => extra?.[k]).length + 1;

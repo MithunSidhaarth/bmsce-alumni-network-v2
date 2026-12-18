@@ -131,14 +131,17 @@ export default async function DirectoryPage({
     );
   }
 
-  // Filtered, paginated page of results — all in Postgres.
+  // Filtered, paginated page of results — all in Postgres. member_directory
+  // masks work, field and city by each member's switches, so filters, sorts
+  // and free text only ever match what that member shows.
   let query = supabase
-    .from("profiles")
+    .from("member_directory")
     .select(
       "id, full_name, user_type, graduation_year, branch, company, job_title, industry, current_city, photo_url, linkedin_verified",
       { count: "exact" }
     )
     .eq("verification_status", "verified")
+    .is("suspended_at", null)
     .eq("user_type", tab);
 
   if (year) query = query.eq("graduation_year", Number(year));
@@ -147,7 +150,9 @@ export default async function DirectoryPage({
   if (company) query = query.eq("company", company);
   if (industry) query = query.eq("industry", industry);
   if (role) query = query.eq("job_title", role);
-  if (q) query = query.or(`full_name.ilike.%${q}%,company.ilike.%${q}%`);
+  // Characters that would change the meaning of the or() filter are dropped.
+  const needle = q.replace(/[,()*%\\:."]/g, " ").trim();
+  if (needle) query = query.or(`full_name.ilike.%${needle}%,company.ilike.%${needle}%`);
 
   const [
     { data, count },

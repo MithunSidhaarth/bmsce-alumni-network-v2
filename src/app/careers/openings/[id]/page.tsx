@@ -10,6 +10,7 @@ import DeletePostingButton from "@/components/DeletePostingButton";
 import ReportButton from "@/components/ReportButton";
 import { createClient } from "@/lib/supabase/server";
 import type { JobApplication, JobPosting, Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Opening: BMSCE Alumni Network",
@@ -35,10 +36,9 @@ export default async function OpeningPage({
   >;
   let me: MeProfile | null = null;
   if (user) {
-    const { data } = await supabase
-      .from("profiles")
-      .select("id, full_name, linkedin_url, verification_status, role")
+    const { data } = await profileRows(supabase)
       .eq("id", user.id)
+      .select("id, full_name, linkedin_url, verification_status, role")
       .single<MeProfile>();
     me = data ?? null;
   }

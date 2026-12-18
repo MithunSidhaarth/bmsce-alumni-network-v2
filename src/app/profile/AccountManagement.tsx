@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { said } from "@/lib/fail";
 import { PROFILE_COLUMNS } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export default function AccountManagement({ userId }: { userId: string }) {
   const router = useRouter();
@@ -22,7 +23,7 @@ export default function AccountManagement({ userId }: { userId: string }) {
       const supabase = createClient();
       const [profile, contact, mentorship, postings, applications] =
         await Promise.all([
-          supabase.from("profiles").select(PROFILE_COLUMNS).eq("id", userId).maybeSingle(),
+          profileRows(supabase).eq("id", userId).select(PROFILE_COLUMNS).maybeSingle(),
           supabase
             .from("member_contacts")
             .select("*")
@@ -69,6 +70,13 @@ export default function AccountManagement({ userId }: { userId: string }) {
     startTransition(async () => {
       try {
         const supabase = createClient();
+        // Remove the member's own ID documents while they still have a session
+        // (the database can't delete storage objects itself). Anything left is
+        // queued by delete_my_account and swept by the daily job.
+        const { data: proofs } = await supabase.storage.from("verification-proofs").list(userId, { limit: 100 });
+        if (proofs?.length) {
+          await supabase.storage.from("verification-proofs").remove(proofs.map((f) => `${userId}/${f.name}`));
+        }
         const { error } = await supabase.rpc("delete_my_account");
         if (error) throw new Error(error.message);
         await supabase.auth.signOut();

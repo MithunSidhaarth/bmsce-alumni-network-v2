@@ -7,6 +7,7 @@ import BlogToggle from "../BlogToggle";
 import VerificationStepToggle from "../VerificationStepToggle";
 import { getBlogEnabled, getCareersEnabled, getVerificationStepRequired } from "@/lib/settings";
 import { PROFILE_COLUMNS, type Profile, type VerificationStatus } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Admin: BMSCE Alumni Network",
@@ -63,17 +64,15 @@ export default async function AdminPage({
       .then((r) => r.count ?? 0),
   ]);
 
-  let listQuery = supabase
-    .from("profiles")
-    .select(PROFILE_COLUMNS)
+  let listQuery = profileRows(supabase)
     .eq("verification_status", active.status)
     .order("created_at", { ascending: false });
   // Pending and rejected include students; the verified list is alumni.
   if (active.key === "verified") {
     listQuery = listQuery.eq("user_type", "alumni");
   }
-  const { data: members } = await listQuery.returns<Profile[]>();
-  const memberList = members ?? [];
+  const { data: members } = await listQuery.select(PROFILE_COLUMNS);
+  const memberList = (members ?? []) as unknown as Profile[];
 
   // How each member signed up (Google, LinkedIn or email), so accounts made
   // with any email address stand out for a closer look.
@@ -127,6 +126,12 @@ export default async function AdminPage({
         url: signed.get(r.path) ?? null,
       });
     }
+    // Record which admin viewed whose ID documents (DPDP accountability).
+    await Promise.all(
+      Object.entries(proofs).map(([memberId, docs]) =>
+        supabase.rpc("log_proof_access", { p_member: memberId, p_documents: docs.length })
+      )
+    );
   }
 
   const [careersEnabled, blogEnabled, verifyRequired] = await Promise.all([
