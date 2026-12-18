@@ -16,7 +16,7 @@ export default async function MessagesLayout({ children }: { children: ReactNode
   const { data } = verified ? await supabase.rpc("dm_inbox") : { data: [] };
 
   return (
-    <main className="mx-auto flex h-[calc(100dvh-var(--topbar)-var(--tabbar))] max-w-[1180px] md:h-[calc(100dvh-var(--topbar))] md:px-6 md:py-5">
+    <main className="mx-auto flex h-[calc(100dvh-var(--topbar)-var(--tabbar)-env(safe-area-inset-bottom))] max-w-[1180px] md:h-[calc(100dvh-var(--topbar))] md:px-6 md:py-5">
       <div className="flex min-h-0 w-full overflow-hidden border-ink/12 bg-paper md:rounded-box md:border md:shadow-[var(--shadow-sheet)]">
         <Inbox rows={(data ?? []) as InboxRow[]} meId={me.id} verified={verified} />
         {children}

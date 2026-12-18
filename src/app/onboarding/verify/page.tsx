@@ -36,7 +36,7 @@ export default async function VerifyPage({
     .from("profiles")
     .select("full_name, onboarded, banned_at, verification_status, rejection_reason")
     .eq("id", user.id)
-    .maybeSingle<{ full_name: string | null; onboarded: boolean | null; banned_at: string | null; verification_status: string }>();
+    .maybeSingle<{ full_name: string | null; onboarded: boolean | null; banned_at: string | null; verification_status: string; rejection_reason: string | null }>();
 
   if (profile?.banned_at) redirect("/banned");
   // The profile comes first; the wizard sends them back here when done.
@@ -59,7 +59,7 @@ export default async function VerifyPage({
               initial={isCheckinDestination(next) ? { ...state, required: false } : state}
               signedInWithLinkedIn={provider === "linkedin_oidc"}
               linkedinError={linkedin_error ? linkedin_error.slice(0, 200) : null}
-              rejectionReason={profile.verification_status === "rejected" ? ((profile.rejection_reason as string | null) ?? null) : null}
+              rejectionReason={profile.verification_status === "rejected" ? (profile.rejection_reason ?? null) : null}
             />
           </div>
         </section>
