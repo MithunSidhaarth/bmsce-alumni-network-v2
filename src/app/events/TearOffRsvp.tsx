@@ -20,6 +20,7 @@ export default function TearOffRsvp({
   canRsvp,
   signedIn,
   label,
+  loginNext = "/events",
 }: {
   eventId: string;
   initialGoing: boolean;
@@ -28,6 +29,8 @@ export default function TearOffRsvp({
   signedIn: boolean;
   /** Written down each tab, e.g. the date. */
   label: string;
+  /** Where sign-in should come back to. */
+  loginNext?: string;
 }) {
   const router = useRouter();
   const [going, setGoing] = useState(initialGoing);
@@ -81,7 +84,7 @@ export default function TearOffRsvp({
           </button>
         )}
         {!signedIn && (
-          <Link href="/login?next=/events" className="font-semibold text-forest underline underline-offset-2">
+          <Link href={`/login?next=${encodeURIComponent(loginNext)}`} className="font-semibold text-forest underline underline-offset-2">
             Sign in to take a tab
           </Link>
         )}
