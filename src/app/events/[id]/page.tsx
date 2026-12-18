@@ -292,7 +292,7 @@ export default async function EventPage({ params, searchParams }: Props) {
                   <header>
                     <p className="label-mono text-white/80">B.M.S. College of Engineering · Alumni Association</p>
                     {subtitle && (
-                      <p className="mt-6 font-serif text-[clamp(1.15rem,3.2vw,1.6rem)] italic text-sky [font-variation-settings:'opsz'_144]">
+                      <p className="mt-6 font-serif text-[clamp(1.15rem,3.2vw,1.6rem)] italic text-[#9fd3f5] [font-variation-settings:'opsz'_144]">
                         {subtitle}
                       </p>
                     )}
