@@ -91,6 +91,18 @@ export async function readStepRequired(supabase: SupabaseClient): Promise<boolea
  * Where a signed-in, onboarded member should go instead of `next`, if the
  * step is required and not done yet; otherwise null. Never throws.
  */
+/**
+ * True when `next` is an event check-in (a QR scan at the venue). The
+ * verification step never blocks those: check-in is open to every signed-in,
+ * onboarded member, and nobody should be stuck at the gate uploading an ID.
+ * They are reminded to verify afterwards.
+ */
+export function isCheckinDestination(next: string | null | undefined): boolean {
+  if (!next) return false;
+  return /^\/events\/[^/?#]+\?(?:[^#]*&)?checkin=1(?:[&#]|$)/.test(next) ||
+    /^\/(?:e\/[^/?#]+|alumni-day)(?:[?#]|$)/.test(next);
+}
+
 export async function verificationGate(
   supabase: SupabaseClient,
   user: User,
@@ -98,6 +110,7 @@ export async function verificationGate(
 ): Promise<string | null> {
   try {
     if (next.startsWith(VERIFY_PATH)) return null;
+    if (isCheckinDestination(next)) return null;
     const state = await getVerificationState(supabase, user);
     if (state.done || !state.required) return null;
     return verifyPath(next);

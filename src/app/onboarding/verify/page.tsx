@@ -5,7 +5,7 @@ import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
-import { getVerificationState, verifyPath } from "@/lib/verification";
+import { getVerificationState, isCheckinDestination, verifyPath } from "@/lib/verification";
 import VerifyChoice from "./VerifyChoice";
 
 export const metadata: Metadata = {
@@ -56,7 +56,7 @@ export default async function VerifyPage({
               userId={user.id}
               firstName={profile.full_name?.trim().split(/\s+/)[0] ?? null}
               next={next}
-              initial={state}
+              initial={isCheckinDestination(next) ? { ...state, required: false } : state}
               signedInWithLinkedIn={provider === "linkedin_oidc"}
               linkedinError={linkedin_error ? linkedin_error.slice(0, 200) : null}
             />
