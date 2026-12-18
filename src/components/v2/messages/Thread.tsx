@@ -396,7 +396,7 @@ export default function Thread({
                       type="button"
                       aria-label={`Report this message from ${other.full_name ?? "this member"}`}
                       title="Report this message to the admins"
-                      className="shrink-0 rounded p-1 text-ink/50 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
+                      className="shrink-0 rounded p-1 text-ink/70 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
                       onClick={async () => {
                         const reason = window.prompt(
                           "Report this message to the admins. Tell them what is wrong. They will see this message and the few around it, nothing else in your chat."

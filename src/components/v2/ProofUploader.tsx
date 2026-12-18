@@ -383,7 +383,7 @@ export default function ProofUploader({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Icon name="book" className="h-5 w-5 text-ink/50" />
+                      <Icon name="book" className="h-5 w-5 text-ink/70" />
                     )}
                     {it.state === "uploading" && (
                       <span className="absolute inset-0 grid place-items-center bg-ivory/70">
@@ -414,7 +414,7 @@ export default function ProofUploader({
                       <button
                         type="button"
                         onClick={() => remove(it)}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/50 transition-colors duration-150 hover:bg-pin/10 hover:text-pin focus-visible:outline-2 focus-visible:outline-blue"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/70 transition-colors duration-150 hover:bg-pin/10 hover:text-pin focus-visible:outline-2 focus-visible:outline-blue"
                         aria-label={`Remove ${name}`}
                       >
                         <Icon name="trash" className="h-4 w-4" />
@@ -438,7 +438,7 @@ export default function ProofUploader({
       )}
 
       <p className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/60">
-        <Icon name="lock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink/50" />
+        <Icon name="lock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink/70" />
         <span>
           Only the admin team can open these files, through links that expire in
           minutes. Nobody else in the Network can see them, and they are deleted
