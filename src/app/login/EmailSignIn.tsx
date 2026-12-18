@@ -144,7 +144,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
           {sent.kind === "link" ? "a link that signs you straight in" : "a link to set a new password"}. It works once, for
           about an hour.
         </p>
-        <p className="mt-3 text-xs text-ink/60">Open it in this browser. Nothing there? Check spam or promotions.</p>
+        <p className="mt-3 text-xs text-ink/70">Open it in this browser. Nothing there? Check spam or promotions.</p>
         {error && <p role="alert" className="mt-3 text-sm text-pin">{error}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={resend} disabled={busy || wait > 0} className="btn btn-ghost btn-sm min-w-[8.5rem] tabular-nums">
@@ -213,7 +213,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
           Email
         </label>
         <div className="keep-day relative">
-          <Icon name="mail" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/60" />
+          <Icon name="mail" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/70" />
           <input
             id="email-signin"
             type="email"
@@ -237,7 +237,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
               Password
             </label>
             <div className="keep-day relative">
-              <Icon name="lock" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/60" />
+              <Icon name="lock" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/70" />
               <input
                 id="password-signin"
                 type={showPw ? "text" : "password"}
@@ -267,7 +267,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
         )}
 
         {view === "link" && (
-          <p className="-mt-1 text-xs leading-relaxed text-ink/60">
+          <p className="-mt-1 text-xs leading-relaxed text-ink/70">
             No password needed: we email you a link that signs you in. Works for accounts made with Google or LinkedIn too.
           </p>
         )}

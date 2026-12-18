@@ -166,7 +166,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         <div>
           <label htmlFor="su-email" className="field-label">Email</label>
           <input id="su-email" type="email" inputMode="email" autoComplete="email" value={email} aria-invalid={error?.field === "email"} onChange={(e) => { setEmail(e.target.value); setError(null); }} className="field ob-field" placeholder={emailHint} />
-          <p className="mt-1.5 text-xs text-ink/60">Any address works: Gmail, Outlook, Yahoo, a work email.</p>
+          <p className="mt-1.5 text-xs text-ink/70">Any address works: Gmail, Outlook, Yahoo, a work email.</p>
         </div>
         <div>
           <label htmlFor="su-pw" className="field-label">Password</label>
@@ -184,7 +184,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
                 </span>
               ))}
             </div>
-            <span className="w-16 text-right text-xs font-semibold text-ink/60">{pw ? LABEL[score] : ""}</span>
+            <span className="w-16 text-right text-xs font-semibold text-ink/70">{pw ? LABEL[score] : ""}</span>
           </div>
         </div>
         <p

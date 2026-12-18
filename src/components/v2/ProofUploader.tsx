@@ -292,7 +292,7 @@ export default function ProofUploader({
                   <Icon name="check" className="h-3 w-3" />
                 </span>
               </span>
-              <span className="mt-1 block text-xs text-ink/60">{k.hint}</span>
+              <span className="mt-1 block text-xs text-ink/70">{k.hint}</span>
             </label>
           ))}
         </div>
@@ -340,7 +340,7 @@ export default function ProofUploader({
             </>
           )}
         </span>
-        <span className="mt-1 block text-xs text-ink/60">
+        <span className="mt-1 block text-xs text-ink/70">
           {full
             ? "Remove a file to add another."
             : `${PROOF_KIND_LABEL[kind]} · JPEG, PNG, HEIC or PDF · up to 10 MB`}
@@ -361,7 +361,7 @@ export default function ProofUploader({
 
       {/* Files */}
       {loading ? (
-        <p className="flex items-center gap-2 text-sm text-ink/60">
+        <p className="flex items-center gap-2 text-sm text-ink/70">
           <span className="ob-spinner" aria-hidden="true" /> Checking for files
           you already sent…
         </p>
@@ -395,7 +395,7 @@ export default function ProofUploader({
                     <span className="block truncate text-sm font-semibold">
                       {name}
                     </span>
-                    <span className="block text-xs text-ink/60">
+                    <span className="block text-xs text-ink/70">
                       {PROOF_KIND_LABEL[k]} · {size(bytes)}
                       {it.state === "uploading" ? " · Uploading…" : ""}
                     </span>
@@ -437,7 +437,7 @@ export default function ProofUploader({
         </p>
       )}
 
-      <p className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/60">
+      <p className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/70">
         <Icon name="lock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink/70" />
         <span>
           Only the admin team can open these files, through links that expire in

@@ -227,7 +227,7 @@ export default function PostOpeningForm() {
                     placeholder={
                       skills.length ? "Add another…" : "Type a skill, press Enter"
                     }
-                    className="min-w-[160px] flex-1 bg-transparent py-1 font-sans text-sm text-ink placeholder:text-ink/70 focus:outline-none"
+                    className="min-w-[160px] flex-1 bg-transparent py-1 font-sans text-sm text-ink placeholder:text-ink/70 focus:outline-none focus-visible:shadow-[inset_0_-2px_0_var(--color-blue)]"
                   />
                 </div>
                 <span className="mt-1.5 block font-sans text-xs text-ink/70">

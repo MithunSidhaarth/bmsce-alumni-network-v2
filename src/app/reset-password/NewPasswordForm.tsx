@@ -107,7 +107,7 @@ export default function NewPasswordForm() {
               </span>
             ))}
           </div>
-          <span className="w-16 text-right text-xs font-semibold text-ink/60">{st.label}</span>
+          <span className="w-16 text-right text-xs font-semibold text-ink/70">{st.label}</span>
         </div>
       </div>
 

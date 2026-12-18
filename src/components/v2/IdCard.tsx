@@ -124,7 +124,7 @@ export default function IdCard({ data }: { data: IdCardData }) {
           <div className={`${FACE} [transform:rotateY(180deg)]`} aria-hidden={!flipped}>
             <div className="flex h-full flex-col px-[7cqw] pb-[6cqw] pt-[7cqw] text-ink">
               <p className="flex items-center justify-between">
-                <span className="font-mono text-[3.4cqw] uppercase tracking-[0.16em] text-ink/55">Alumni Network</span>
+                <span className="font-mono text-[3.4cqw] uppercase tracking-[0.16em] text-ink/70">Alumni Network</span>
                 <span className={`stamp text-[3.2cqw] ${data.back.verified ? "text-forest" : "text-tangerine"}`}>{data.back.verified ? "Verified" : "Not verified yet"}</span>
               </p>
               <p className="mt-[6cqw] font-display text-[8cqw] font-extrabold leading-[0.95]">{data.back.kind}</p>
@@ -157,7 +157,7 @@ export default function IdCard({ data }: { data: IdCardData }) {
               <div className="mt-auto">
                 <p className="hand truncate border-b border-ink/40 pb-[1cqw] text-[9cqw] leading-none text-[#1b2a6b]">{data.name}</p>
                 <p className="mt-[1.4cqw] font-mono text-[2.8cqw] uppercase tracking-[0.14em] text-ink/70">Holder&rsquo;s signature</p>
-                <p className="mt-[4cqw] text-[3.1cqw] leading-snug text-ink/60">
+                <p className="mt-[4cqw] text-[3.1cqw] leading-snug text-ink/70">
                   If found, please return to B.M.S. College of Engineering, Bull Temple Road, Bengaluru 560019.
                 </p>
               </div>
