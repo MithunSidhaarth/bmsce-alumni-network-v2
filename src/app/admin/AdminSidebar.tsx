@@ -36,6 +36,7 @@ const GROUPS: { title: string; items: { href: string; label: string }[] }[] = [
       { href: "/admin/happening", label: "Campus updates" },
       { href: "/admin/newsletters", label: "PDF archive" },
       { href: "/admin/volunteers", label: "Volunteers" },
+      { href: "/admin/support", label: "Support offers" },
     ],
   },
 ];
