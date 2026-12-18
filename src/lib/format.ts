@@ -73,6 +73,11 @@ export function stampDate(iso: string): string {
   return longDate(iso).toUpperCase();
 }
 
+/** The calendar year in network time (IST), the same on server and browser. */
+export function yearOf(iso: string): number {
+  return Number(new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ, year: "numeric" }));
+}
+
 /** yyyy-mm-dd in network time, for grouping messages by day. */
 export function dayKey(iso: string): string {
   return new Date(iso).toLocaleDateString("en-CA", { timeZone: TZ });
