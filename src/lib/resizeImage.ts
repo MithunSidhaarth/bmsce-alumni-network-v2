@@ -28,9 +28,11 @@ export async function resizeImage(
   ctx.drawImage(bitmap, 0, 0, width, height);
   bitmap.close();
 
-  const blob = await new Promise<Blob | null>((resolve) =>
-    canvas.toBlob(resolve, "image/webp", quality)
-  );
+  const encode = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
+  let blob = await encode("image/webp");
+  // Safari can't write WebP: it hands back a large PNG instead. Use JPEG
+  // there. Callers name and label the upload from blob.type.
+  if (!blob || blob.type !== "image/webp") blob = await encode("image/jpeg");
   if (!blob) throw new Error("Could not encode the resized image.");
   return blob;
 }

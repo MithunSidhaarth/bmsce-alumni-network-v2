@@ -19,32 +19,72 @@ export default function AccountManagement({ userId }: { userId: string }) {
     setError(null);
     try {
       const supabase = createClient();
-      const [profile, contact, mentorship, postings, applications] =
-        await Promise.all([
-          supabase.from("profiles").select("*").eq("id", userId).maybeSingle(),
-          supabase
-            .from("member_contacts")
-            .select("*")
-            .eq("member_id", userId)
-            .maybeSingle(),
-          supabase
-            .from("mentorship_requests")
-            .select("*")
-            .or(`mentee_id.eq.${userId},mentor_id.eq.${userId}`),
-          supabase.from("job_postings").select("*").eq("posted_by", userId),
-          supabase
-            .from("job_applications")
-            .select("*")
-            .eq("applicant_id", userId),
-        ]);
+      // Everything this member owns. Row-level security already limits each
+      // of these reads to the member's own rows, so a plain select is enough.
+      // If any one query fails we stop and say so, rather than quietly writing
+      // an empty section and calling it a complete copy.
+      const run = async <T,>(label: string, q: PromiseLike<{ data: T; error: { message: string } | null }>) => {
+        const { data, error } = await q;
+        if (error) throw new Error(`${label}: ${error.message}`);
+        return data;
+      };
+      const [
+        profile,
+        contact,
+        mentorship,
+        postings,
+        applications,
+        posts,
+        replies,
+        postReactions,
+        commentReactions,
+        pollVotes,
+        threads,
+        messages,
+        notifications,
+        chapters,
+        education,
+        rsvps,
+        blocks,
+      ] = await Promise.all([
+        run("profile", supabase.from("profiles").select("*").eq("id", userId).maybeSingle()),
+        run("contact", supabase.from("member_contacts").select("*").eq("member_id", userId).maybeSingle()),
+        run("mentorship", supabase.from("mentorship_requests").select("*").or(`mentee_id.eq.${userId},mentor_id.eq.${userId}`)),
+        run("postings", supabase.from("job_postings").select("*").eq("posted_by", userId)),
+        run("applications", supabase.from("job_applications").select("*").eq("applicant_id", userId)),
+        run("posts", supabase.from("posts").select("*").eq("author_id", userId)),
+        run("replies", supabase.from("post_comments").select("*").eq("author_id", userId)),
+        run("post_reactions", supabase.from("post_reactions").select("*").eq("user_id", userId)),
+        run("comment_reactions", supabase.from("comment_reactions").select("*").eq("user_id", userId)),
+        run("poll_votes", supabase.from("poll_votes").select("*").eq("user_id", userId)),
+        run("threads", supabase.from("dm_threads").select("*").or(`user_a.eq.${userId},user_b.eq.${userId}`)),
+        run("messages", supabase.from("dm_messages").select("*").eq("sender_id", userId)),
+        run("notifications", supabase.from("notifications").select("*").eq("user_id", userId)),
+        run("chapters", supabase.from("chapter_members").select("*").eq("profile_id", userId)),
+        run("education", supabase.from("education_entries").select("*").eq("profile_id", userId)),
+        run("rsvps", supabase.from("event_rsvps").select("*").eq("profile_id", userId)),
+        run("blocks", supabase.from("user_blocks").select("*").eq("blocker_id", userId)),
+      ]);
 
       const payload = {
         exported_at: new Date().toISOString(),
-        profile: profile.data ?? null,
-        contact: contact.data ?? null,
-        mentorship_requests: mentorship.data ?? [],
-        job_postings: postings.data ?? [],
-        job_applications: applications.data ?? [],
+        profile: profile ?? null,
+        contact: contact ?? null,
+        mentorship_requests: mentorship ?? [],
+        job_postings: postings ?? [],
+        job_applications: applications ?? [],
+        posts: posts ?? [],
+        replies: replies ?? [],
+        post_reactions: postReactions ?? [],
+        comment_reactions: commentReactions ?? [],
+        poll_votes: pollVotes ?? [],
+        message_threads: threads ?? [],
+        messages_sent: messages ?? [],
+        notifications: notifications ?? [],
+        chapter_memberships: chapters ?? [],
+        education: education ?? [],
+        event_rsvps: rsvps ?? [],
+        blocked_members: blocks ?? [],
       };
 
       const blob = new Blob([JSON.stringify(payload, null, 2)], {
@@ -54,8 +94,11 @@ export default function AccountManagement({ userId }: { userId: string }) {
       const a = document.createElement("a");
       a.href = url;
       a.download = `bms-alumni-data-${userId.slice(0, 8)}.json`;
+      document.body.appendChild(a);
       a.click();
-      URL.revokeObjectURL(url);
+      a.remove();
+      // Some browsers cancel the download if the URL is revoked immediately.
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (e) {
       setError(said(e) ?? "Could not export.");
     } finally {
@@ -88,30 +131,32 @@ export default function AccountManagement({ userId }: { userId: string }) {
           type="button"
           onClick={exportData}
           disabled={exporting}
-          className="rounded-sm border border-gold/50 px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:opacity-60"
+          className="rounded-sm border border-gold/50 px-6 py-3 font-sans text-sm font-medium text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood disabled:opacity-60"
         >
           {exporting ? "Preparing…" : "Download my data (JSON)"}
         </button>
         <p className="font-sans text-sm text-ink/70">
-          A copy of your profile and activity.
+          Everything you own: your profile and contact details, posts and replies, reactions and poll votes, messages you sent and your conversations, notifications, chapter memberships, education, event RSVPs and your block list.
         </p>
       </div>
 
       <div className="mt-10 rounded-2xl border border-oxblood/25 bg-paper p-6">
-        <h3 className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood">
+        <h3 className="font-sans text-sm font-medium text-oxblood">
           Delete account
         </h3>
         <p className="mt-2 max-w-xl font-sans text-sm leading-relaxed text-ink/70">
-          Permanently deletes your profile, contact details, mentorship
-          requests, job postings, and applications. This <strong>cannot be
-          undone</strong>.
+          Permanently deletes your profile, posts and replies, messages,
+          chapter memberships, mentorship requests, job postings and
+          applications, and everything else tied to your account. Replies you
+          left on others&rsquo; posts stay, shown as from a former member. This{" "}
+          <strong>cannot be undone</strong>.
         </p>
 
         {!confirming ? (
           <button
             type="button"
             onClick={() => setConfirming(true)}
-            className="mt-5 rounded-sm border border-oxblood/40 px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-oxblood transition-colors hover:border-oxblood hover:bg-oxblood hover:text-ivory"
+            className="mt-5 rounded-sm border border-oxblood/40 px-6 py-2.5 font-sans text-sm font-medium text-oxblood transition-colors hover:border-oxblood hover:bg-oxblood hover:text-ivory"
           >
             Delete my account
           </button>
@@ -132,7 +177,7 @@ export default function AccountManagement({ userId }: { userId: string }) {
                 type="button"
                 disabled={busy || confirmText !== "DELETE"}
                 onClick={deleteAccount}
-                className="rounded-sm bg-oxblood px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon disabled:opacity-50"
+                className="rounded-sm bg-oxblood px-6 py-2.5 font-sans text-sm font-medium text-ivory transition-colors hover:bg-maroon disabled:opacity-50"
               >
                 {busy ? "Deleting…" : "Permanently delete"}
               </button>
@@ -143,7 +188,7 @@ export default function AccountManagement({ userId }: { userId: string }) {
                   setConfirming(false);
                   setConfirmText("");
                 }}
-                className="rounded-sm border border-gold/50 px-6 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/70 hover:text-oxblood disabled:opacity-60"
+                className="rounded-sm border border-gold/50 px-6 py-2.5 font-sans text-sm font-medium text-ink/70 hover:text-oxblood disabled:opacity-60"
               >
                 Cancel
               </button>

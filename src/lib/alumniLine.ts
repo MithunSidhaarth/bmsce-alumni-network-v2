@@ -25,3 +25,18 @@ export function passedAwayLine(passedAway?: string | null): string | null {
   if (!v) return null;
   return `Passed away ${/^\d{4}-\d{2}-\d{2}$/.test(v) ? longDate(v) : v}`;
 }
+
+/**
+ * A member wherever they appear (posts, replies, people lists):
+ * "Branch · Class of YYYY". Students read "Branch · Student · Class of YYYY";
+ * anyone without a year is simply "Alumni" (or "Student").
+ */
+export function alumniLine(
+  p: { user_type?: string | null; graduation_year?: number | null; branch?: string | null } | null | undefined
+): string {
+  if (!p) return "";
+  const student = p.user_type === "student";
+  const year = p.graduation_year ? `Class of ${p.graduation_year}` : null;
+  const parts = [p.branch?.trim() || null, student ? "Student" : null, year ?? (student ? null : "Alumni")];
+  return parts.filter(Boolean).join(" · ");
+}
