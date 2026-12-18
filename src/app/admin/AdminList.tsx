@@ -45,7 +45,7 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
   }
   return (
     <div className="mt-4">
-      <p className="label-mono text-ink/60">Proof · {docs.length} file{docs.length === 1 ? "" : "s"}</p>
+      <p className="label-mono text-ink/70">Proof · {docs.length} file{docs.length === 1 ? "" : "s"}</p>
       <ul className="mt-2 flex flex-wrap gap-2.5">
         {docs.map((d) => (
           <li key={d.id}>
@@ -70,7 +70,7 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-sans text-xs font-semibold text-ink">{PROOF_KIND_LABEL[d.kind] ?? "Proof"}</span>
-                <span className="block truncate font-sans text-[0.6875rem] text-ink/60">{d.file_name}</span>
+                <span className="block truncate font-sans text-[0.6875rem] text-ink/70">{d.file_name}</span>
               </span>
             </a>
           </li>
@@ -102,7 +102,7 @@ function MethodBadge({ method }: { method?: Method }) {
         <span className="rounded-full bg-cloud px-2 py-0.5 font-sans text-[0.6875rem] font-semibold text-ink/70">Email not confirmed</span>
       )}
       {isEmail && method.confirmed && (
-        <span className="font-sans text-xs text-ink/60">Check the name, year and branch against college records.</span>
+        <span className="font-sans text-xs text-ink/70">Check the name, year and branch against college records.</span>
       )}
     </span>
   );
@@ -216,7 +216,7 @@ function MemberCard({
                 </span>
               )}
               {member.role === "admin" && (
-                <span className="ml-2 align-middle font-sans text-xs font-medium uppercase tracking-[0.12em] text-brass">
+                <span className="ml-2 align-middle font-sans text-xs font-medium uppercase tracking-[0.12em] text-brass-safe">
                   Admin
                 </span>
               )}
@@ -300,7 +300,7 @@ function MemberCard({
               type="button"
               disabled={pending}
               onClick={() => setConfirmingAdmin((v) => !v)}
-              className="rounded-sm border border-brass/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brass transition-colors hover:border-brass hover:bg-brass/10 disabled:opacity-60"
+              className="rounded-sm border border-brass/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brass-safe transition-colors hover:border-brass hover:bg-brass/10 disabled:opacity-60"
             >
               Make admin
             </button>
@@ -348,7 +348,7 @@ function MemberCard({
                 setConfirmingAdmin(false);
               })
             }
-            className="rounded-sm bg-brass px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:bg-brass-light disabled:opacity-60"
+            className="rounded-sm bg-brass px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brand-ink transition-colors hover:bg-brass-light disabled:opacity-60"
           >
             Confirm make admin
           </button>
@@ -363,7 +363,7 @@ function MemberCard({
       )}
 
       {tab !== "verified" && proofs.length > 0 && (
-        <p className="mt-4 font-sans text-[0.6875rem] text-ink/60">
+        <p className="mt-4 font-sans text-[0.6875rem] text-ink/70">
           Approving deletes their proof files. Rejecting keeps them so they can add a better one.
         </p>
       )}

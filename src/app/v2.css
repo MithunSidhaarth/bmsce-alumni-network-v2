@@ -313,7 +313,7 @@
   .btn-sm { min-height: 2.25rem; padding: 0.4rem 0.85rem; font-size: 0.8125rem; }
   .btn-paper { background: var(--color-paper); border-color: var(--color-paper); color: var(--color-brand-ink); }
   .btn-paper:hover { background: var(--color-cloud); box-shadow: 0 3px 0 rgb(0 0 0 / 0.35); }
-  .btn-danger { background: var(--color-pin); border-color: var(--color-pin); color: #fff; }
+  .btn-danger { background: #c8312c; border-color: #c8312c; color: #fff; }
   .btn-danger:hover { background: #a62a27; }
 
   .chip {
@@ -563,6 +563,10 @@
 @keyframes hero-failsafe {
   to { visibility: visible; }
 }
+/* With no JavaScript at all there is nothing to wait for. */
+@media (scripting: none) {
+  .hero-pre { visibility: visible !important; animation: none !important; }
+}
 /* The campus pin on the chapter map breathes, so the eye starts there. */
 
 /* The hero's photographs hang on a spiral in real 3D space. --r (the radius),
@@ -648,6 +652,11 @@
     --color-forest: #ffffff;
     --color-maroon: #dadde2;
     --color-accent: #dadde2;
+    /* BMSCE Red is 2.9:1 on the night page: error text and danger links take
+       a lighter red there. Light and dark islands put the brand red back. */
+    --color-pin: #ff8a84;
+    /* Dusk Purple text (stamps, post kinds) would vanish into the night page. */
+    --color-violet: #c9bff0;
   }
   html[data-theme="night"] body {
     background-image: radial-gradient(70rem 42rem at 50% -8rem, rgb(255 255 255 / 0.06), transparent 70%);
@@ -672,7 +681,7 @@
   [class~="bg-white"], [class^="bg-white/"], [class*=" bg-white/"],
   [class~="bg-lime"], [class^="bg-lime/"], [class*=" bg-lime/"],
   [class~="bg-kraft"], [class^="bg-kraft/"], [class*=" bg-kraft/"],
-  [class~="bg-cloud"],
+  [class~="bg-cloud"], [class^="bg-cloud/"], [class*=" bg-cloud/"],
   [class^="bg-[#"], [class*=" bg-[#"]
   ) {
     --color-ivory: #ffffff;
@@ -684,6 +693,8 @@
     --color-forest: #016ed2;
     --color-maroon: #075fb0;
     --color-accent: #016ed2;
+    --color-pin: #c8312c;
+    --color-violet: #2f2543;
     color: var(--color-ink);
   }
   /* Dark things (the board, forest-green bands): daytime colours, their own light writing. */
@@ -708,6 +719,8 @@
     --color-forest: #016ed2;
     --color-maroon: #075fb0;
     --color-accent: #016ed2;
+    --color-pin: #c8312c;
+    --color-violet: #2f2543;
   }
   /* A lamp-lit room: paper is a touch warmer and less glaring. */
   html[data-theme="night"] :is(.sheet, [class~="bg-paper"]) {
@@ -747,6 +760,12 @@
 }
 .campus.is-live :is(.cm-draw, .cm-fade, .cm-dash, .cm-rise) {
   animation-play-state: running;
+}
+/* Without JavaScript nothing starts the drawing: show the finished map. */
+@media (scripting: none) {
+  .campus :is(.cm-draw, .cm-fade, .cm-dash, .cm-rise) { animation: none; opacity: 1; }
+  .campus .cm-draw { stroke-dashoffset: 0; fill-opacity: 1; }
+  .campus .cm-dash { opacity: 0.55; }
 }
 @keyframes cm-draw {
   0% { stroke-dashoffset: 1; fill-opacity: 0; }
@@ -900,6 +919,28 @@ html[data-theme="night"] .brand[data-on="page"] .brand-dark { display: block; }
 }
 html[data-theme="night"] {
   --color-tangerine: #dadde2;
+}
+/* Brass as text: a deeper brass on light grounds (5.3:1), the light brass on
+   the night page (8:1). */
+.text-brass-safe {
+  color: #86672a;
+}
+html[data-theme="night"] .text-brass-safe {
+  color: var(--color-brass-light);
+}
+html[data-theme="night"] :is(.sheet, .keep-day, [class~="bg-paper"], [class~="bg-white"]) .text-brass-safe {
+  color: #86672a;
+}
+
+/* Network Blue as text is 3:1 on the night page, too faint for small type. On
+   the page it takes a lighter blue; on paper and on coloured grounds it stays
+   brand blue. (Blue stays the same for buttons and fills.) */
+html[data-theme="night"] .text-blue {
+  color: #7ab8f5;
+}
+html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, .auth-btn, .btn-paper, .btn-lime, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-cloud"], [class~="bg-kraft"], [class^="bg-[#"], [class*=" bg-[#"]) :is(.text-blue),
+html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, .auth-btn, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-cloud"]).text-blue {
+  color: var(--color-blue);
 }
 html[data-theme="night"] :is(.sheet, .stickynote, .field, .keep-day, [class~="bg-paper"], [class~="bg-white"], [class~="bg-lime"], [class~="bg-tangerine"], [class~="bg-pin"], [class~="bg-red"]) {
   --color-tangerine: #c8312c;
