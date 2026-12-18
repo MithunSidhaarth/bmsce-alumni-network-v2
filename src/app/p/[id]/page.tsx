@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { notFound } from "next/navigation";
 import { getProfileShare } from "@/lib/shareCard";
 
 export const dynamic = "force-dynamic";
@@ -29,8 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SharedProfile({ params }: Props) {
   const { id } = await params;
+  // A malformed id can never name a profile, so 404 rather than serve a page.
+  if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const p = await getProfileShare(id);
-  const to = /^[0-9a-f-]{36}$/i.test(id) ? `/directory/${id}` : "/directory";
+  const to = `/directory/${id}`;
   return (
     <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-start justify-center gap-4 px-5 py-20">
       {/* Browsers go straight on; link previews read this page and stay. */}
