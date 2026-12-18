@@ -9,11 +9,23 @@ import { notableAlumni } from "@/data/notableAlumni";
 // so the markup and the page never disagree.
 const shown = notableAlumni;
 
+const TITLE = "Notable Alumni: BMSCE Alumni Network";
+const DESCRIPTION =
+  "BMSCE alumni who went on to play cricket for India, fly fighter jets, win National Film Awards, run companies, lead research and serve in public life.";
+
 export const metadata: Metadata = {
-  title: "Notable Alumni: BMSCE Alumni Network",
+  title: TITLE,
+  description: DESCRIPTION,
   alternates: { canonical: "/notable-alumni" },
-  description:
-    "BMSCE alumni who went on to play cricket for India, fly fighter jets, win National Film Awards, run companies and serve in public life.",
+  openGraph: {
+    title: TITLE,
+    description: DESCRIPTION,
+    url: "/notable-alumni",
+    siteName: "BMSCE Alumni Network",
+    type: "website",
+    locale: "en_IN",
+    images: ["/opengraph-image"],
+  },
 };
 
 export default function NotableAlumniPage() {
