@@ -88,7 +88,7 @@ function interstitial(fields: Record<string, string>, label: string) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>Continue to BMSCE Alumni Network</title>
 <style>
   :root { color-scheme: light dark; }
@@ -138,7 +138,11 @@ export async function GET(request: Request) {
     headers: {
       "content-type": "text/html; charset=utf-8",
       "cache-control": "no-store",
-      "referrer-policy": "no-referrer",
+      // same-origin, not no-referrer: with no-referrer, browsers that don't
+      // send Sec-Fetch-Site (iOS before 16.4) send "Origin: null" on the POST
+      // and the same-origin check below would refuse a genuine click. The
+      // page loads nothing from other sites, so the token never leaks.
+      "referrer-policy": "same-origin",
       "x-robots-tag": "noindex, nofollow",
     },
   });
