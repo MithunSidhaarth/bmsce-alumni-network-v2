@@ -55,10 +55,12 @@ export default function PrivacyPage() {
             <Reveal delay={200}>
               <div className="mt-10 border-t border-gold/30 pt-10">
                 <p className={BODY.replace("mt-4", "")}>
-                  The BMSCE Alumni Network website is operated by the B.M.S.
-                  College of Engineering Alumni Association, working with the
-                  college&rsquo;s alumni-relations office (&ldquo;we,&rdquo;
-                  &ldquo;us,&rdquo; &ldquo;our&rdquo;), to connect alumni of
+                  The BMSCE Alumni Network is the official alumni network of
+                  B.M.S. College of Engineering, endorsed by the college and
+                  operated by the B.M.S. College of Engineering Alumni
+                  Association with the college&rsquo;s alumni-relations office
+                  (&ldquo;we,&rdquo; &ldquo;us,&rdquo; &ldquo;our&rdquo;), to
+                  connect alumni of
                   B.M.S. College of Engineering with each other, current
                   students, and the wider alumni community. This policy explains
                   what information we collect, why, and how it&rsquo;s handled.
@@ -160,18 +162,17 @@ export default function PrivacyPage() {
                     each and at most 5 files per member.
                   </Bullet>
                   <Bullet>
-                    <Label>Who can see them:</Label> documents are stored in a
-                    private storage area with no public links. Only you and the
-                    Network&rsquo;s administrators can open them, and
-                    administrators see them only through short-lived links while
-                    reviewing your account.
+                    <Label>Who can see them:</Label> administrators and
+                    verifiers only. Documents are stored in a private area with
+                    no public links; administrators open them through
+                    short-lived links while reviewing your account. No other
+                    member can see them.
                   </Bullet>
                   <Bullet>
-                    <Label>How long we keep them:</Label> documents are needed
-                    only to decide on your verification. We delete them once a
-                    decision is made, and in any case no later than 30 days after
-                    you upload them. You can also remove a file yourself before
-                    it is reviewed.
+                    <Label>How long we keep them:</Label> at most 30 days. We
+                    delete them as soon as a decision is made on your account,
+                    or 30 days after you upload them, whichever comes first. You
+                    can also remove a file yourself before it is reviewed.
                   </Bullet>
                 </ul>
 
@@ -188,17 +189,35 @@ export default function PrivacyPage() {
                   you add it yourself.
                 </p>
 
-                <h2 className={HEADING}>Event check-ins and the attendance wall</h2>
+                <h2 className={HEADING}>Event check-ins and the &ldquo;Who&rsquo;s here&rdquo; list</h2>
                 <p className={BODY}>
                   At events with check-in (such as Alumni Day), pressing
                   &ldquo;I&rsquo;m here&rdquo; records that you attended and when.
-                  Signed-in members see an attendance wall showing who has
-                  arrived, with your name, photo and class details. If you would
-                  rather not appear on the wall, write to us and we will hide you
-                  from it; suspended or banned accounts and people you have
-                  blocked are never shown. Event organisers (administrators) can see and
-                  download the full attendance list for an event. Photos you add
-                  to an event are visible to signed-in members.
+                  Signed-in members then see a &ldquo;Who&rsquo;s here&rdquo;
+                  list showing who has arrived, with your name, photo and class
+                  details. If you would rather not appear on it, write to us and
+                  we will hide you; suspended or banned accounts and people you
+                  have blocked are never shown. Event organisers
+                  (administrators) can see and download the full attendance
+                  list for an event.
+                </p>
+
+                <h2 className={HEADING}>Event photos</h2>
+                <p className={BODY}>
+                  Photos you add to an event are visible to signed-in members,
+                  grouped under that event in the gallery. You can remove a
+                  photo you added, and administrators can remove any photo.
+                </p>
+
+                <h2 className={HEADING}>Direct messages</h2>
+                <p className={BODY}>
+                  Messages you send to other members are private between you and
+                  the people in the conversation. Administrators cannot read
+                  your conversations as a matter of course. An administrator can
+                  see a conversation only after a message in it is reported, and
+                  only to act on that report. We store messages so they can be
+                  delivered and shown in your inbox; deleting your account
+                  removes them.
                 </p>
 
                 <h2 className={HEADING}>Emails and notifications</h2>
@@ -228,12 +247,16 @@ export default function PrivacyPage() {
                   </Bullet>
                 </ul>
 
-                <h2 className={HEADING}>Children&rsquo;s privacy</h2>
+                <h2 className={HEADING}>Students and younger members</h2>
                 <p className={BODY}>
-                  This platform is intended for individuals aged 18 or older. We
-                  do not knowingly collect personal information from children
-                  under 18. If we become aware that we have inadvertently
-                  collected such information, we will take steps to delete it.
+                  Any current BMSCE student may join, whatever their age, along
+                  with alumni of the college. There is no minimum age for
+                  students. We collect only the information described above, and
+                  a student can export or delete their data in the same way as
+                  any other member. Where the law requires a parent or
+                  guardian&rsquo;s consent for a member below a certain age, we
+                  rely on the college&rsquo;s enrolment of that student and ask
+                  that a parent or guardian contact us with any concern.
                 </p>
 
                 <h2 className={HEADING}>How we share information</h2>

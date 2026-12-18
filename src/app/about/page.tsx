@@ -87,8 +87,9 @@ export default function AboutPage() {
               <p className="mt-6 max-w-3xl font-sans text-base leading-relaxed text-ink/70 md:text-lg">
                 B.M.S. College of Engineering (BMSCE) was founded in Bengaluru in 1946 by B. M.
                 Sreenivasaiah, the first private-sector initiative in engineering education in India.
-                It began with three undergraduate courses. BMSCE Alumni Network was founded in 2012 and is run by
-                the B.M.S. College of Engineering Alumni Association with the college&rsquo;s alumni-relations office.
+                It began with three undergraduate courses. BMSCE Alumni Network was founded in 2012. It is the
+                college&rsquo;s official alumni network, endorsed by BMSCE and run by the B.M.S. College of Engineering
+                Alumni Association with the college&rsquo;s alumni-relations office.
               </p>
             </Reveal>
             <Reveal delay={300}>

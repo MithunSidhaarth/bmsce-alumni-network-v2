@@ -39,7 +39,8 @@ export default function LeadershipPage() {
               Who runs the Network.
             </h1>
             <p className="mt-6 max-w-2xl font-sans text-base leading-relaxed text-ink/75 md:text-lg">
-              The BMSCE Alumni Network is run by the B.M.S. College of Engineering Alumni Association together with the
+              The BMSCE Alumni Network is the official alumni network of B.M.S. College of Engineering, endorsed by the
+              college. It is run by the B.M.S. College of Engineering Alumni Association together with the
               college&rsquo;s alumni-relations office. The association is the operator of this website and is
               responsible for it, including the personal data it holds.
             </p>

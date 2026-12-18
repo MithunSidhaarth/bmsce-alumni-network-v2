@@ -182,6 +182,14 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           <div className="md:pt-4">
             <p className="text-ivory/75">Every edition is assembled from articles published here. No separate newsletter, nothing you cannot read on the site.</p>
             <p className="mt-4 text-ivory/75">Every member gets it by email. You can switch it off in Edit profile, or with the link at the foot of any digest.</p>
+            {!me && (
+              <Link
+                href="/join"
+                className="mt-6 inline-flex min-h-11 items-center rounded-full bg-ivory px-6 font-sans text-sm font-semibold text-brand-ink transition-colors hover:bg-lime"
+              >
+                Join to get the digest
+              </Link>
+            )}
           </div>
         </section>
 

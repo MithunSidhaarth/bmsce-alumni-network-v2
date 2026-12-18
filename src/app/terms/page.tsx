@@ -60,10 +60,12 @@ export default function TermsPage() {
                 </p>
                 <p className={BODY}>
                   <span className="font-medium text-ink">Who runs the Service.</span>{" "}
-                  The Service is operated by the B.M.S. College of Engineering
-                  Alumni Association (&ldquo;BMSCE Alumni Network,&rdquo;
-                  &ldquo;we,&rdquo; &ldquo;us&rdquo;), working with the
-                  college&rsquo;s alumni-relations office, B.M.S. College of
+                  The Service is the official alumni network of B.M.S. College
+                  of Engineering, endorsed by the college and operated by the
+                  B.M.S. College of Engineering Alumni Association
+                  (&ldquo;BMSCE Alumni Network,&rdquo; &ldquo;we,&rdquo;
+                  &ldquo;us&rdquo;) with the college&rsquo;s alumni-relations
+                  office, B.M.S. College of
                   Engineering, P.O. Box No. 1908, Bull Temple Road, Basavanagudi,
                   Bengaluru 560019, Karnataka, India. Contact:{" "}
                   <a

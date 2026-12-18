@@ -1,11 +1,11 @@
 # BMSCE Alumni Network
 
-> The alumni network of B.M.S. College of Engineering (BMSCE), Bengaluru, India: the college's own site for its graduates and current students, run by the B.M.S. College of Engineering Alumni Association with the college's alumni-relations office. 31 city and region chapters across 12 countries, a member directory, chapter communities, reunions and events, and The Wall, a noticeboard of moments and announcements. Free for every BMSCE graduate and student.
+> The alumni network of B.M.S. College of Engineering (BMSCE), Bengaluru, India: the official, college-endorsed alumni network for its graduates and current students, run by the B.M.S. College of Engineering Alumni Association with the college's alumni-relations office. 31 city and region chapters across 12 countries, a member directory, chapter communities, reunions and events, and The Wall, a noticeboard of moments and announcements. Free for every BMSCE graduate and student.
 
 ## Key facts
 
 - College: B.M.S. College of Engineering, Bull Temple Road, Basavanagudi, Bengaluru 560019, Karnataka, India. Founded 1946.
-- Network: the BMSCE Alumni Network, founded 2012, at https://bmscealumni.org.
+- Network: the BMSCE Alumni Network, founded 2012, at https://bmscealumni.org. Officially endorsed by B.M.S. College of Engineering and operated by the B.M.S. College of Engineering Alumni Association with the college's alumni-relations office. Contact: bmscealumni@bmsce.ac.in.
 - Chapters: 31 city and region chapters across 12 countries, including Bengaluru, Mumbai, Delhi, Hyderabad, Pune, London, Dubai, Singapore, New York, San Francisco, Toronto and Australia.
 - Who can join: any BMSCE graduate or current student, free. Sign in with Google, LinkedIn or an email link; alumni verify by linking LinkedIn or uploading a document such as a college ID card or fee receipt, and current students join as students.
 - Members get: the member directory, their chapter's page and posts, events and event check-in, and The Wall. Careers and mentorship listings appear only while that section is switched on.
