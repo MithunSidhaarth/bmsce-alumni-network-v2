@@ -8,6 +8,7 @@ import ShareButton from "@/components/ShareButton";
 import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
 import PostCard from "@/components/v2/PostCard";
+import EmptyState from "@/components/v2/EmptyState";
 import { deptLine, idLines, classOf } from "@/lib/dept";
 import { requireMember } from "@/lib/me";
 import { listPosts, myReactions } from "@/lib/posts";
