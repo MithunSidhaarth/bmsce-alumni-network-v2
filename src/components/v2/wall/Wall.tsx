@@ -6,7 +6,7 @@ import Link from "next/link";
 import sizes from "@/data/instagram-sizes.json";
 import { isBlankShot } from "@/data/instagram-blank";
 import type { NoticeCard } from "@/lib/types";
-import { longDate, seeded, stampDate } from "@/lib/format";
+import { longDate, seeded, stampDate, yearOf } from "@/lib/format";
 import { motionOK } from "@/lib/motion";
 import { pic } from "@/lib/pic";
 import Avatar from "../Avatar";
@@ -108,7 +108,7 @@ function altFor(v: { title?: string | null; text: string }) {
 }
 
 function describe(card: NoticeCard): View {
-  const base = { card, date: card.date, year: new Date(card.date).getFullYear() };
+  const base = { card, date: card.date, year: yearOf(card.date) };
   if (card.source === "instagram" && card.instagram) {
     const ig = card.instagram;
     // A thumbnail that is an empty frame becomes a typed card instead.
@@ -134,7 +134,7 @@ function describe(card: NoticeCard): View {
       title: card.event.title,
       text: card.event.location ?? "",
       date: card.event.date,
-      year: new Date(card.event.date).getFullYear(),
+      year: yearOf(card.event.date),
       official: true,
       byline: null,
       href: { url: `/events/${card.event.id}`, label: "Event details", external: false },

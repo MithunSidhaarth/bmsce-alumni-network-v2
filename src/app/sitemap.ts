@@ -15,6 +15,7 @@ const ROUTES = [
   "/noticeboard",
   "/gallery",
   "/faqs",
+  "/press",
   "/login",
   "/join",
   "/privacy",

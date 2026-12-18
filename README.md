@@ -177,8 +177,9 @@ Notifications, This device, Turn on, Send a test.
   page goes dark; paper, photo prints and the board keep their daytime colours
   (the "islands" at the end of `src/app/v2.css`). Add `keep-day` or
   `keep-dark` to an element that must not flip.
-- **Motion is always on.** The site does not follow the device's "reduce
-  motion" setting; this was a deliberate product decision.
+- **Motion respects the device setting.** Animations run for everyone except
+  visitors whose device asks to reduce motion: use the `motion-ok:` variant in
+  classes and `motionOK()` (`src/lib/motion.ts`) in scripts.
 - **Messages from server actions:** a production build hides the text of
   errors thrown on the server. Actions throw `fail("...")` and the browser reads
   it with `said(e)` (`src/lib/fail.ts`).

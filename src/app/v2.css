@@ -1,8 +1,12 @@
 @import "./globals.css";
 
-/* motion-ok: animation classes. Motion is always on for every visitor, so
-   this variant always applies (it does not follow the device setting). */
-@custom-variant motion-ok (&);
+/* motion-ok: animation classes. They run for everyone except visitors whose
+   device asks to reduce motion (WCAG 2.3.3). */
+@custom-variant motion-ok {
+  @media (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
 
 /* ==========================================================================
    BMSCE Alumni Network v2 design system: "The Wall".
@@ -1379,4 +1383,29 @@ footer:hover .foot-glow { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
   .tw-caret, .autofill-typing, .pulse-dot, .marquee-track, .steps-line::after { animation: none; }
+}
+
+/* Reduce motion: every animation and transition jumps straight to its end
+   state, so nothing is left hidden mid-entrance, and nothing loops. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+  /* Scroll-linked drift on The Wall. */
+  .wall-item.depth-1,
+  .wall-item.depth-3 {
+    animation: none !important;
+  }
 }
