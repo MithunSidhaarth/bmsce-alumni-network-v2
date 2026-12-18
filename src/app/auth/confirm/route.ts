@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
+import { onboardingPath } from "@/lib/onboarding";
+import { verificationGate } from "@/lib/verification";
 
 // One-click claim and magic links carry a token hash rather than a PKCE code:
 // /auth/confirm?token_hash=…&type=magiclink&next=/onboarding.
@@ -95,8 +97,8 @@ export async function GET(request: Request) {
         if (profile?.banned_at) return NextResponse.redirect(`${base}/banned`);
 
         const dest = profile?.onboarded
-          ? next
-          : `/onboarding${signupAs ? `?as=${signupAs}` : ""}`;
+          ? (await verificationGate(supabase, user, next)) ?? next
+          : onboardingPath(signupAs, next);
         return NextResponse.redirect(`${base}${dest}`);
       }
     }

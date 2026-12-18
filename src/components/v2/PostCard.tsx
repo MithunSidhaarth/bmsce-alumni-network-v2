@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { Post, ReactionKind } from "@/lib/types";
 import { KIND_LABEL } from "@/lib/posts";
@@ -41,18 +42,34 @@ function byline(post: Post) {
   return bits.join(" · ");
 }
 
+// Uploads live in Supabase Storage, which next.config.ts allows for
+// next/image (resized, modern formats, lazy). Anything else, such as an old
+// row with a foreign URL, falls back to a plain <img> so it cannot crash the page.
+const STORAGE = `${process.env.NEXT_PUBLIC_SUPABASE_URL ?? ""}/storage/v1/object/public/`;
+
+function Pic({ src, alt, sizes, className }: { src: string; alt: string; sizes: string; className: string }) {
+  if (process.env.NEXT_PUBLIC_SUPABASE_URL && src.startsWith(STORAGE)) {
+    return <Image src={src} alt={alt} width={1200} height={1200} sizes={sizes} className={`h-auto ${className}`} />;
+  }
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={src} alt={alt} loading="lazy" className={`h-auto ${className}`} />;
+}
+
 function Media({ media, polaroid }: { media: string[]; polaroid: boolean }) {
   if (media.length === 0) return null;
   if (polaroid) {
     return (
       <div className="mb-4 rounded-print bg-white p-2 pb-3 shadow-[0_1px_3px_rgb(33_37_41/0.18)]">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={media[0]} alt="Photo attached to this post" loading="lazy" className="block h-auto max-h-[36rem] w-full object-contain" />
+        <Pic
+          src={media[0]}
+          alt="Photo attached to this post"
+          sizes="(max-width: 768px) 100vw, 720px"
+          className="block max-h-[36rem] w-full object-contain"
+        />
         {media.length > 1 && (
           <div className="mt-2 grid grid-cols-4 gap-2">
             {media.slice(1, 5).map((m) => (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img key={m} src={m} alt="Another photo attached to this post" loading="lazy" className="aspect-square w-full object-cover" />
+              <Pic key={m} src={m} alt="Another photo attached to this post" sizes="180px" className="aspect-square w-full object-cover" />
             ))}
           </div>
         )}
@@ -63,12 +80,11 @@ function Media({ media, polaroid }: { media: string[]; polaroid: boolean }) {
   return (
     <div className={`mt-4 grid gap-1.5 overflow-hidden rounded-lg ${cols}`}>
       {media.slice(0, 4).map((m, i) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Pic
           key={m}
           src={m}
           alt={`Photo ${i + 1} attached to this post`}
-          loading="lazy"
+          sizes={media.length === 1 || (media.length === 3 && i === 0) ? "(max-width: 768px) 100vw, 720px" : "(max-width: 768px) 50vw, 360px"}
           className={`w-full object-cover ${media.length === 1 ? "max-h-[30rem]" : "aspect-square"} ${
             media.length === 3 && i === 0 ? "col-span-2 aspect-[2/1]" : ""
           }`}

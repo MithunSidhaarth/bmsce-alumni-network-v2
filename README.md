@@ -93,6 +93,23 @@ Vercel's Hobby plan runs cron jobs once a day. For a tighter schedule, change
 the cron expression on a paid plan, or call the same route from any scheduler
 with `Authorization: Bearer $CRON_SECRET`.
 
+### Admin alerts
+
+Every admin (role `admin`, not suspended) is told about sign-ups, members
+ready for review, a colleague's verify/reject decision, reports, bans,
+suspensions, admin role changes, chapter requests with no lead, failed
+Instagram syncs and digests, the daily graduation run, check-in milestones
+and photos posted to events (migration 0054, `private.notify_admins`). Alerts
+land in Notifications under "Admin alerts"; each admin picks in-app, push or
+email per category at `/admin#admin-alerts`. Bursts (more than 20 sign-ups in
+ten minutes) collapse into one rolling notification.
+
+Email is one digest per admin at most every ten minutes; role changes and bans
+email at once. `src/lib/adminAlerts.ts` sends them. It runs after app opens
+(`flushPush`), in the daily digests cron, and at `/api/cron/admin-alerts`.
+On Hobby, point any external scheduler at that route every ten minutes with
+`Authorization: Bearer $CRON_SECRET` for a steady cadence.
+
 ### Email digests
 
 Admins pick published articles, preview the email, and send it or schedule it
@@ -177,8 +194,9 @@ Notifications, This device, Turn on, Send a test.
   page goes dark; paper, photo prints and the board keep their daytime colours
   (the "islands" at the end of `src/app/v2.css`). Add `keep-day` or
   `keep-dark` to an element that must not flip.
-- **Motion is always on.** The site does not follow the device's "reduce
-  motion" setting; this was a deliberate product decision.
+- **Motion respects the device setting.** Animations run for everyone except
+  visitors whose device asks to reduce motion: use the `motion-ok:` variant in
+  classes and `motionOK()` (`src/lib/motion.ts`) in scripts.
 - **Messages from server actions:** a production build hides the text of
   errors thrown on the server. Actions throw `fail("...")` and the browser reads
   it with `said(e)` (`src/lib/fail.ts`).

@@ -10,9 +10,12 @@ import { GALLERY_PAGE_SIZE } from "@/lib/gallery";
 export default function GalleryGrid({
   initialPhotos,
   initialHasMore,
+  adminOnly = false,
 }: {
   initialPhotos: GalleryPhoto[];
   initialHasMore: boolean;
+  /** Leave out members' event photos (they are shown grouped by event). */
+  adminOnly?: boolean;
 }) {
   const [photos, setPhotos] = useState(initialPhotos);
   const [hasMore, setHasMore] = useState(initialHasMore);
@@ -29,9 +32,11 @@ export default function GalleryGrid({
     const supabase = createClient();
     const from = photos.length;
     const to = from + GALLERY_PAGE_SIZE - 1;
-    const { data, error } = await supabase
+    let query = supabase
       .from("gallery_photos")
-      .select("id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at")
+      .select("id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at");
+    if (adminOnly) query = query.eq("source", "admin");
+    const { data, error } = await query
       .order("uploaded_at", { ascending: false })
       .range(from, to)
       .returns<GalleryPhoto[]>();
@@ -42,7 +47,7 @@ export default function GalleryGrid({
     setHasMore(batch.length === GALLERY_PAGE_SIZE);
     setLoadingMore(false);
     loadingRef.current = false;
-  }, [hasMore, photos.length]);
+  }, [hasMore, photos.length, adminOnly]);
 
   // Infinite scroll: fetch the next batch only once the sentinel at the
   // bottom of the grid actually scrolls into view — nothing beyond the
@@ -117,11 +122,11 @@ export default function GalleryGrid({
               {photo.caption && (
                 <div
                   aria-hidden="true"
-                  className={`absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-ink/85 via-ink/10 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 md:p-4 ${
+                  className={`absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-brand-ink/85 via-brand-ink/10 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 md:p-4 ${
                     big ? "[@media(hover:none)]:opacity-100" : ""
                   }`}
                 >
-                  <p className={`line-clamp-2 font-display italic leading-snug text-ivory ${big ? "text-base md:text-lg" : "text-sm"}`}>
+                  <p className={`line-clamp-2 font-display italic leading-snug text-white ${big ? "text-base md:text-lg" : "text-sm"}`}>
                     {photo.caption}
                   </p>
                 </div>

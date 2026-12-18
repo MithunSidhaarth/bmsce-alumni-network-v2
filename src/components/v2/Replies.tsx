@@ -101,7 +101,7 @@ export default function Replies({
                   </p>
                 </div>
                 <p className="mt-1.5 flex items-center gap-4 pl-1 text-xs text-ink/70">
-                  <time dateTime={r.created_at}>{timeAgo(r.created_at)}</time>
+                  <time dateTime={r.created_at} suppressHydrationWarning>{timeAgo(r.created_at)}</time>
                   <button
                     type="button"
                     aria-pressed={r.liked}

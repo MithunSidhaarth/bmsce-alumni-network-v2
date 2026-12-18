@@ -63,8 +63,9 @@ export type PostQuery = {
 };
 
 export async function listPosts(supabase: SupabaseClient, query: PostQuery): Promise<Post[]> {
-  const limit = Math.min(query.limit ?? 20, 50);
-  const offset = query.offset ?? 0;
+  // The home feed asks for up to 91 rows (90 shown + 1 to know there are more).
+  const limit = Math.max(1, Math.min(query.limit ?? 20, 100));
+  const offset = Math.max(0, query.offset ?? 0);
   let q = supabase.from("posts").select(POST_SELECT);
 
   if (query.scope === "forum") q = q.eq("kind", "discussion").is("chapter_id", null);

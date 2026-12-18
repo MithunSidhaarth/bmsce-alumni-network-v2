@@ -38,14 +38,14 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
   if (!docs.length) {
     if (collegeEmail) return null;
     return (
-      <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-cloud/70 px-3 py-1.5 font-sans text-xs text-ink/70">
+      <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-cloud px-3 py-1.5 font-sans text-xs text-ink/70">
         <Icon name="clock" className="h-3.5 w-3.5" /> No proof uploaded yet
       </p>
     );
   }
   return (
     <div className="mt-4">
-      <p className="label-mono text-ink/60">Proof · {docs.length} file{docs.length === 1 ? "" : "s"}</p>
+      <p className="label-mono text-ink/70">Proof · {docs.length} file{docs.length === 1 ? "" : "s"}</p>
       <ul className="mt-2 flex flex-wrap gap-2.5">
         {docs.map((d) => (
           <li key={d.id}>
@@ -70,12 +70,91 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
               </span>
               <span className="min-w-0">
                 <span className="block truncate font-sans text-xs font-semibold text-ink">{PROOF_KIND_LABEL[d.kind] ?? "Proof"}</span>
-                <span className="block truncate font-sans text-[0.6875rem] text-ink/60">{d.file_name}</span>
+                <span className="block truncate font-sans text-[0.6875rem] text-ink/70">{d.file_name}</span>
               </span>
             </a>
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** From admin_verification_methods (0053). */
+export type VerifyMethod = {
+  method: "linkedin" | "document" | null;
+  submitted_at: string | null;
+  linkedin_linked: boolean;
+  linkedin_name: string | null;
+  linkedin_email: string | null;
+  linkedin_picture: string | null;
+};
+
+// The verification step: LinkedIn linked (with what LinkedIn shared, to
+// compare against the profile) or a document (shown in the proof strip).
+// LinkedIn's sign-in has no profile URL, so the link to check is the one the
+// member typed, plus a LinkedIn search for the name LinkedIn gave us.
+function VerifyMethodBlock({ v, profileName, linkedinUrl }: { v?: VerifyMethod; profileName: string | null; linkedinUrl: string | null }) {
+  if (!v || (!v.linkedin_linked && v.method !== "document")) {
+    return (
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cloud px-2.5 py-1 font-sans text-xs font-semibold text-ink">
+        Verification step not done yet
+      </p>
+    );
+  }
+  const search = v.linkedin_name
+    ? `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${v.linkedin_name} BMS College of Engineering`)}`
+    : null;
+  const nameDiffers =
+    v.linkedin_name && profileName && v.linkedin_name.trim().toLowerCase() !== profileName.trim().toLowerCase();
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {v.linkedin_linked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-sans text-xs font-semibold text-white"
+            style={{ background: "#0A66C2" }}
+          >
+            <span aria-hidden="true" className="font-bold">in</span> LinkedIn linked
+          </span>
+          {v.linkedin_name && (
+            <span className="font-sans text-xs text-ink/80">
+              as <span className="font-semibold text-ink">{v.linkedin_name}</span>
+              {v.linkedin_email ? ` · ${v.linkedin_email}` : ""}
+            </span>
+          )}
+          {nameDiffers && (
+            <span className="rounded-full bg-pin px-2 py-0.5 font-sans text-xs font-semibold text-white">Name differs from profile</span>
+          )}
+          {linkedinUrl ? (
+            <a
+              href={linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans text-xs font-semibold text-ink underline underline-offset-2"
+            >
+              Open their LinkedIn
+            </a>
+          ) : search ? (
+            <a
+              href={search}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans text-xs font-semibold text-ink underline underline-offset-2"
+            >
+              Find them on LinkedIn
+            </a>
+          ) : null}
+        </div>
+      )}
+      {v.method === "document" && !v.linkedin_linked && (
+        <span
+          className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 font-sans text-xs font-semibold text-white"
+          style={{ background: "#212529" }}
+        >
+          Document sent{v.submitted_at ? ` ${new Date(v.submitted_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}` : ""}
+        </span>
+      )}
     </div>
   );
 }
@@ -92,7 +171,7 @@ function MethodBadge({ method }: { method?: Method }) {
     <span className="mt-2 inline-flex flex-wrap items-center gap-1.5">
       <span
         className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-sans text-[0.6875rem] font-semibold uppercase tracking-[0.1em] ${
-          isEmail ? "bg-pin/10 text-pin" : "bg-blue/10 text-blue"
+          isEmail ? "bg-pin/10 text-pin" : "bg-blue/5 text-blue"
         }`}
       >
         {METHOD_LABEL[method.provider] ?? method.provider}
@@ -102,7 +181,7 @@ function MethodBadge({ method }: { method?: Method }) {
         <span className="rounded-full bg-cloud px-2 py-0.5 font-sans text-[0.6875rem] font-semibold text-ink/70">Email not confirmed</span>
       )}
       {isEmail && method.confirmed && (
-        <span className="font-sans text-xs text-ink/60">Check the name, year and branch against college records.</span>
+        <span className="font-sans text-xs text-ink/70">Check the name, year and branch against college records.</span>
       )}
     </span>
   );
@@ -113,12 +192,15 @@ export default function AdminList({
   contacts,
   methods = {},
   proofs = {},
+  verifyMethods,
   tab,
 }: {
   members: Profile[];
   contacts: Record<string, Contact>;
   methods?: Record<string, Method>;
   proofs?: Record<string, ProofDoc[]>;
+  /** Undefined before migration 0053, so nothing is shown. */
+  verifyMethods?: Record<string, VerifyMethod>;
   tab: Tab;
 }) {
   if (members.length === 0) {
@@ -144,6 +226,7 @@ export default function AdminList({
           contact={contacts[m.id]}
           method={methods[m.id]}
           proofs={proofs[m.id] ?? []}
+          verify={verifyMethods ? verifyMethods[m.id] ?? null : undefined}
           tab={tab}
         />
       ))}
@@ -156,12 +239,15 @@ function MemberCard({
   contact,
   method,
   proofs,
+  verify,
   tab,
 }: {
   member: Profile;
   contact?: Contact;
   method?: Method;
   proofs: ProofDoc[];
+  /** null: no row; undefined: not loaded (before 0053). */
+  verify?: VerifyMethod | null;
   tab: Tab;
 }) {
   const [pending, startTransition] = useTransition();
@@ -216,7 +302,7 @@ function MemberCard({
                 </span>
               )}
               {member.role === "admin" && (
-                <span className="ml-2 align-middle font-sans text-xs font-medium uppercase tracking-[0.12em] text-brass">
+                <span className="ml-2 align-middle font-sans text-xs font-medium uppercase tracking-[0.12em] text-brass-safe">
                   Admin
                 </span>
               )}
@@ -248,6 +334,13 @@ function MemberCard({
               >
                 <Icon name="link" className="h-3.5 w-3.5" /> Check LinkedIn for BMSCE
               </a>
+            )}
+            {tab !== "verified" && verify !== undefined && (
+              <VerifyMethodBlock
+                v={verify ?? undefined}
+                profileName={member.full_name}
+                linkedinUrl={linkedinHref}
+              />
             )}
             {tab !== "verified" && (
               <ProofStrip
@@ -300,7 +393,7 @@ function MemberCard({
               type="button"
               disabled={pending}
               onClick={() => setConfirmingAdmin((v) => !v)}
-              className="rounded-sm border border-brass/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brass transition-colors hover:border-brass hover:bg-brass/10 disabled:opacity-60"
+              className="rounded-sm border border-brass/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brass-safe transition-colors hover:border-brass hover:bg-brass/10 disabled:opacity-60"
             >
               Make admin
             </button>
@@ -348,7 +441,7 @@ function MemberCard({
                 setConfirmingAdmin(false);
               })
             }
-            className="rounded-sm bg-brass px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink transition-colors hover:bg-brass-light disabled:opacity-60"
+            className="rounded-sm bg-brass px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-brand-ink transition-colors hover:bg-brass-light disabled:opacity-60"
           >
             Confirm make admin
           </button>
@@ -363,7 +456,7 @@ function MemberCard({
       )}
 
       {tab !== "verified" && proofs.length > 0 && (
-        <p className="mt-4 font-sans text-[0.6875rem] text-ink/60">
+        <p className="mt-4 font-sans text-[0.6875rem] text-ink/70">
           Approving deletes their proof files. Rejecting keeps them so they can add a better one.
         </p>
       )}

@@ -7,6 +7,8 @@ import { createEvent, updateEvent } from "./actions";
 import { COUNTRIES, INDIA_STATES } from "@/lib/constants";
 import type { EventRow } from "@/lib/types";
 import { said } from "@/lib/fail";
+import { slugify } from "@/lib/format";
+import { readPeople, readProgramme, type EventExtras } from "@/lib/eventCheckin";
 
 const FIELD =
   "w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink placeholder:text-ink/70 transition-colors focus:border-gold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -24,7 +26,32 @@ function toLocalInput(iso: string | null): string {
   )}:${pad(d.getMinutes())}`;
 }
 
-export default function EventForm({ event }: { event?: EventRow }) {
+// ISO -> datetime-local value in India Standard Time.
+function toIstInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return d.toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }).replace(" ", "T").slice(0, 16);
+}
+// datetime-local value, read as IST -> ISO.
+function fromIstInput(v: string): string {
+  if (!v) return "";
+  const d = new Date(`${v}:00+05:30`);
+  return isNaN(d.getTime()) ? "" : d.toISOString();
+}
+const lines = (rows: string[][]) => rows.map((r) => r.join(" | ").replace(/( \| )+$/, "")).join("\n");
+const cells = (text: string, n: number) =>
+  text
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((l) => {
+      const parts = l.split("|").map((x) => x.trim());
+      while (parts.length < n) parts.push("");
+      return parts.slice(0, n - 1).concat(parts.slice(n - 1).join(" | "));
+    });
+
+export default function EventForm({ event, extras }: { event?: EventRow; extras?: EventExtras | null }) {
   const router = useRouter();
   const editing = !!event;
 
@@ -38,6 +65,24 @@ export default function EventForm({ event }: { event?: EventRow }) {
     event?.cover_image_url ?? ""
   );
   const [rsvpUrl, setRsvpUrl] = useState(event?.rsvp_url ?? "");
+
+  // Check-in and invitation (migration 0052).
+  const [slug, setSlug] = useState(extras?.slug ?? "");
+  const [slugTouched, setSlugTouched] = useState(Boolean(extras?.slug));
+  const [featured, setFeatured] = useState(Boolean(extras?.featured));
+  const [checkinEnabled, setCheckinEnabled] = useState(Boolean(extras?.checkin_enabled));
+  const [opensAt, setOpensAt] = useState(toIstInput(extras?.checkin_opens_at));
+  const [closesAt, setClosesAt] = useState(toIstInput(extras?.checkin_closes_at));
+  const [subtitle, setSubtitle] = useState(extras?.subtitle ?? "");
+  const [registerUrl, setRegisterUrl] = useState(extras?.register_url ?? "");
+  const [contactEmail, setContactEmail] = useState(extras?.contact_email ?? "");
+  const [programmeText, setProgrammeText] = useState(
+    lines(readProgramme(extras?.programme).map((p) => [p.time ?? "", p.title ?? "", p.note ?? ""]))
+  );
+  const [peopleText, setPeopleText] = useState(
+    lines(readPeople(extras?.people).map((p) => [p.role ?? "", p.name ?? "", p.title ?? "", p.photo_url ?? ""]))
+  );
+  const shownSlug = slugTouched ? slug : slugify(title).slice(0, 60);
 
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +116,18 @@ export default function EventForm({ event }: { event?: EventRow }) {
       state: stateField,
       coverImageUrl,
       rsvpUrl,
+      extras: {
+        slug: shownSlug,
+        featured,
+        checkinEnabled,
+        checkinOpensAt: fromIstInput(opensAt),
+        checkinClosesAt: fromIstInput(closesAt),
+        subtitle,
+        registerUrl,
+        contactEmail,
+        programme: cells(programmeText, 3).map(([time, title, note]) => ({ time, title, note })),
+        people: cells(peopleText, 4).map(([role, name, title, photo_url]) => ({ role, name, title, photo_url })),
+      },
     };
     startTransition(async () => {
       try {
@@ -193,6 +250,75 @@ export default function EventForm({ event }: { event?: EventRow }) {
               value={rsvpUrl}
               onChange={(e) => setRsvpUrl(e.target.value)}
               placeholder="https://…"
+            />
+          </Field>
+        </div>
+
+        {/* Check-in and invitation */}
+        <div className="flex flex-col gap-6 border-t border-gold/25 pt-8">
+          <p className="font-sans text-xs font-medium uppercase tracking-[0.2em] text-accent">
+            Check-in and invitation <span className="text-ink/70">(optional)</span>
+          </p>
+          <Field label="Short link (for the QR code)">
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 font-mono text-sm text-ink/75">/e/</span>
+              <input
+                className={FIELD}
+                value={shownSlug}
+                onChange={(e) => {
+                  setSlugTouched(true);
+                  setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-"));
+                }}
+                placeholder="alumni-day-2026"
+              />
+            </div>
+          </Field>
+          <div className="flex flex-col gap-3">
+            <label className="flex min-h-11 items-center gap-3 font-sans text-sm text-ink">
+              <input type="checkbox" className="h-5 w-5 accent-[#016ed2]" checked={featured} onChange={(e) => setFeatured(e.target.checked)} />
+              Featured: the formal invitation page, and the banner on the home page on the day and the day before
+            </label>
+            <label className="flex min-h-11 items-center gap-3 font-sans text-sm text-ink">
+              <input type="checkbox" className="h-5 w-5 accent-[#016ed2]" checked={checkinEnabled} onChange={(e) => setCheckinEnabled(e.target.checked)} />
+              Check-in: members can mark their attendance and post photos
+            </label>
+          </div>
+          {checkinEnabled && (
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+              <Field label="Check-in opens (IST)">
+                <input className={FIELD} type="datetime-local" value={opensAt} onChange={(e) => setOpensAt(e.target.value)} />
+              </Field>
+              <Field label="Check-in closes (IST)">
+                <input className={FIELD} type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />
+              </Field>
+              <p className="font-sans text-xs text-ink/75 sm:col-span-2">Leave both empty to keep check-in open for the whole event day.</p>
+            </div>
+          )}
+          <Field label="Subtitle">
+            <input className={FIELD} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} placeholder="13th Annual Alumni Day" />
+          </Field>
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <Field label="Registration link">
+              <input className={FIELD} type="url" value={registerUrl} onChange={(e) => setRegisterUrl(e.target.value)} placeholder="https://forms.gle/…" />
+            </Field>
+            <Field label="Contact email">
+              <input className={FIELD} type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="bmscealumni@bmsce.ac.in" />
+            </Field>
+          </div>
+          <Field label="Programme: one line each, time | item | note">
+            <textarea
+              className={`${FIELD} min-h-[120px] resize-y font-mono`}
+              value={programmeText}
+              onChange={(e) => setProgrammeText(e.target.value)}
+              placeholder={"5:00 pm | Welcome address\n5:20 pm | Address by the Chief Guest | Main stage"}
+            />
+          </Field>
+          <Field label="People: one line each, role | name | title or bio | photo URL">
+            <textarea
+              className={`${FIELD} min-h-[120px] resize-y font-mono`}
+              value={peopleText}
+              onChange={(e) => setPeopleText(e.target.value)}
+              placeholder={"Chief Guest | Name | Designation and a line of bio | https://…\nPresided by | Name | Principal, BMSCE"}
             />
           </Field>
         </div>

@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import AdminList, { type ProofDoc } from "../AdminList";
+import AdminList, { type ProofDoc, type VerifyMethod } from "../AdminList";
 import CareersToggle from "../CareersToggle";
 import { createClient } from "@/lib/supabase/server";
 import BlogToggle from "../BlogToggle";
-import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
+import VerificationStepToggle from "../VerificationStepToggle";
+import { getBlogEnabled, getCareersEnabled, getVerificationStepRequired } from "@/lib/settings";
 import type { Profile, VerificationStatus } from "@/lib/types";
 
 export const metadata: Metadata = {
@@ -83,6 +84,21 @@ export default async function AdminPage({
       methods[r.id] = { provider: r.provider, email: r.email, confirmed: r.email_confirmed };
   }
 
+  // How each member did the verification step (0053): LinkedIn linked, with
+  // what LinkedIn shared, or a document. Missing before the migration: then
+  // the list simply shows no method.
+  let verifyMethods: Record<string, VerifyMethod> | undefined;
+  if (memberList.length && active.key !== "verified") {
+    const { data: rows, error: vmError } = await supabase.rpc("admin_verification_methods", {
+      p_ids: memberList.map((m) => m.id),
+    });
+    if (!vmError) {
+      const found: Record<string, VerifyMethod> = {};
+      for (const r of (rows ?? []) as (VerifyMethod & { id: string })[]) found[r.id] = r;
+      verifyMethods = found;
+    }
+  }
+
   // Proof documents (ID cards, fee receipts, transcripts) sit in a private
   // bucket. Admins get links that expire in 10 minutes; nothing is public.
   const proofs: Record<string, ProofDoc[]> = {};
@@ -113,7 +129,11 @@ export default async function AdminPage({
     }
   }
 
-  const [careersEnabled, blogEnabled] = await Promise.all([getCareersEnabled(), getBlogEnabled()]);
+  const [careersEnabled, blogEnabled, verifyRequired] = await Promise.all([
+    getCareersEnabled(),
+    getBlogEnabled(),
+    getVerificationStepRequired(),
+  ]);
 
   // Contact info lives in member_contacts now; admins may read all of it.
   const contacts: Record<
@@ -204,7 +224,14 @@ export default async function AdminPage({
       </div>
 
       <div className="mt-8">
-        <AdminList members={memberList} contacts={contacts} methods={methods} proofs={proofs} tab={active.key} />
+        <AdminList
+          members={memberList}
+          contacts={contacts}
+          methods={methods}
+          proofs={proofs}
+          verifyMethods={verifyMethods}
+          tab={active.key}
+        />
       </div>
 
       {/* Site settings */}
@@ -215,6 +242,7 @@ export default async function AdminPage({
         <div className="mt-6 flex flex-col gap-5">
           <CareersToggle enabled={careersEnabled} />
           <BlogToggle enabled={blogEnabled} />
+          <VerificationStepToggle enabled={verifyRequired} />
         </div>
       </div>
     </>

@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile } from "@/lib/types";
 import { fail } from "@/lib/fail";
+import { onboardingPath } from "@/lib/onboarding";
 
 export type Me = Pick<
   Profile,
@@ -41,7 +42,7 @@ export async function requireMember(next: string) {
   const { supabase, user, me } = await getMe();
   if (!user) redirect(`/login?next=${encodeURIComponent(next)}`);
   if (me?.banned_at) redirect("/banned");
-  if (!me || !me.onboarded) redirect("/onboarding");
+  if (!me || !me.onboarded) redirect(onboardingPath(null, next));
   const isAdmin = me.role === "admin" && !me.suspended_at;
   const verified =
     !me.suspended_at && (me.verification_status === "verified" || isAdmin);

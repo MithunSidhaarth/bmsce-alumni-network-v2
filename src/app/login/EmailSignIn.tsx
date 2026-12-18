@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { onboardingPath } from "@/lib/onboarding";
+import { verificationGate } from "@/lib/verification";
 import Icon from "@/components/v2/Icon";
 import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
@@ -90,7 +92,9 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
         if (error) throw error;
         const { data: profile } = await supabase.from("profiles").select("onboarded").eq("id", data.user.id).single();
         // Full navigation so the server picks up the new session cookie.
-        window.location.href = profile?.onboarded ? next : `/onboarding?as=${userType}`;
+        window.location.href = profile?.onboarded
+          ? (await verificationGate(supabase, data.user, next)) ?? next
+          : onboardingPath(userType, next);
         return;
       }
       if (view === "link") await sendLink(to);
@@ -144,7 +148,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
           {sent.kind === "link" ? "a link that signs you straight in" : "a link to set a new password"}. It works once, for
           about an hour.
         </p>
-        <p className="mt-3 text-xs text-ink/60">Open it in this browser. Nothing there? Check spam or promotions.</p>
+        <p className="mt-3 text-xs text-ink/75">Open it in this browser. Nothing there? Check spam or promotions.</p>
         {error && <p role="alert" className="mt-3 text-sm text-pin">{error}</p>}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <button type="button" onClick={resend} disabled={busy || wait > 0} className="btn btn-ghost btn-sm min-w-[8.5rem] tabular-nums">
@@ -175,7 +179,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
   return (
     <form onSubmit={submit} noValidate className="mt-2 flex flex-col gap-3">
       {view !== "forgot" ? (
-        <div role="tablist" aria-label="How to sign in" className="relative grid grid-cols-2 rounded-full border border-ink/12 bg-ivory-dim p-1">
+        <div role="tablist" aria-label="How to sign in" className="keep-day relative grid grid-cols-2 rounded-full border border-ink/12 bg-ivory-dim p-1">
           <span
             aria-hidden="true"
             className="absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-full bg-paper shadow-[0_1px_3px_rgb(33_37_41/0.15)] transition-transform duration-300 ease-[var(--ease-settle)]"
@@ -189,7 +193,7 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
               aria-selected={view === t.key}
               onClick={() => switchTo(t.key)}
               className={`relative z-10 inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full text-sm font-semibold transition-colors duration-200 ${
-                view === t.key ? "text-ink" : "text-ink/55 hover:text-ink/80"
+                view === t.key ? "text-ink" : "text-ink/70 hover:text-ink"
               }`}
             >
               <Icon name={t.icon} className="h-3.5 w-3.5" />
@@ -212,8 +216,8 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
         <label className="sr-only" htmlFor="email-signin">
           Email
         </label>
-        <div className="relative">
-          <Icon name="mail" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+        <div className="keep-day relative">
+          <Icon name="mail" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/75" />
           <input
             id="email-signin"
             type="email"
@@ -236,8 +240,8 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
             <label className="sr-only" htmlFor="password-signin">
               Password
             </label>
-            <div className="relative">
-              <Icon name="lock" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/40" />
+            <div className="keep-day relative">
+              <Icon name="lock" className="pointer-events-none absolute z-10 left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink/75" />
               <input
                 id="password-signin"
                 type={showPw ? "text" : "password"}
@@ -255,19 +259,19 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
                 onClick={() => setShowPw((s) => !s)}
                 aria-label={showPw ? "Hide password" : "Show password"}
                 aria-pressed={showPw}
-                className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink"
+                className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
               >
                 <Icon name="eye" className={`h-4 w-4 transition-opacity ${showPw ? "opacity-100" : "opacity-60"}`} />
               </button>
             </div>
-            <button type="button" onClick={() => switchTo("forgot")} className="-mt-1 self-end text-xs font-semibold text-blue underline-offset-4 hover:underline">
+            <button type="button" onClick={() => switchTo("forgot")} className="-mt-1 self-end text-xs font-semibold text-oxblood underline underline-offset-4 hover:no-underline">
               Forgot password?
             </button>
           </>
         )}
 
         {view === "link" && (
-          <p className="-mt-1 text-xs leading-relaxed text-ink/60">
+          <p className="-mt-1 text-xs leading-relaxed text-ink/75">
             No password needed: we email you a link that signs you in. Works for accounts made with Google or LinkedIn too.
           </p>
         )}

@@ -22,13 +22,13 @@ export const PROOF_KIND_LABEL: Record<ProofKind, string> = {
 };
 
 const KINDS: { value: ProofKind; label: string; hint: string }[] = [
-  { value: "id_card", label: "ID card", hint: "Front side, name visible" },
+  { value: "id_card", label: "ID card", hint: "College or alumni card, name visible" },
   { value: "fee_receipt", label: "Fee receipt", hint: "Any semester" },
   { value: "transcript", label: "Transcript", hint: "Or a marks card" },
   {
     value: "other",
     label: "Something else",
-    hint: "Degree certificate, letter",
+    hint: "Degree certificate, a letter",
   },
 ];
 
@@ -107,6 +107,7 @@ export default function ProofUploader({
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
+  const camera = useRef<HTMLInputElement | null>(null);
 
   const doneCount = items.filter((i) => i.state === "done").length;
   useEffect(() => {
@@ -286,13 +287,13 @@ export default function ProofUploader({
                   className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-all duration-200 ${
                     kind === k.value
                       ? "scale-100 border-blue bg-blue text-white"
-                      : "scale-90 border-ink/25 text-transparent"
+                      : "scale-90 border-ink/50 text-transparent"
                   }`}
                 >
                   <Icon name="check" className="h-3 w-3" />
                 </span>
               </span>
-              <span className="mt-1 block text-xs text-ink/60">{k.hint}</span>
+              <span className="mt-1 block text-xs text-ink/70">{k.hint}</span>
             </label>
           ))}
         </div>
@@ -340,7 +341,7 @@ export default function ProofUploader({
             </>
           )}
         </span>
-        <span className="mt-1 block text-xs text-ink/60">
+        <span className="mt-1 block text-xs text-ink/70">
           {full
             ? "Remove a file to add another."
             : `${PROOF_KIND_LABEL[kind]} · JPEG, PNG, HEIC or PDF · up to 10 MB`}
@@ -359,9 +360,37 @@ export default function ProofUploader({
         />
       </div>
 
+      {/* Phones: open the camera straight away. The drop zone above still
+          offers the photo library and files (PDFs included). */}
+      {!full && (
+        <div className="-mt-2 flex sm:hidden">
+          <button
+            type="button"
+            onClick={() => camera.current?.click()}
+            className="btn btn-ghost w-full justify-center"
+          >
+            <Icon name="image" className="h-4 w-4" /> Take a photo of it
+          </button>
+          <input
+            ref={camera}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const fs = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (fs.length) add(fs);
+            }}
+          />
+        </div>
+      )}
+
       {/* Files */}
       {loading ? (
-        <p className="flex items-center gap-2 text-sm text-ink/60">
+        <p className="flex items-center gap-2 text-sm text-ink/70">
           <span className="ob-spinner" aria-hidden="true" /> Checking for files
           you already sent…
         </p>
@@ -383,7 +412,7 @@ export default function ProofUploader({
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <Icon name="book" className="h-5 w-5 text-ink/50" />
+                      <Icon name="book" className="h-5 w-5 text-ink/70" />
                     )}
                     {it.state === "uploading" && (
                       <span className="absolute inset-0 grid place-items-center bg-ivory/70">
@@ -395,7 +424,7 @@ export default function ProofUploader({
                     <span className="block truncate text-sm font-semibold">
                       {name}
                     </span>
-                    <span className="block text-xs text-ink/60">
+                    <span className="block text-xs text-ink/70">
                       {PROOF_KIND_LABEL[k]} · {size(bytes)}
                       {it.state === "uploading" ? " · Uploading…" : ""}
                     </span>
@@ -403,7 +432,7 @@ export default function ProofUploader({
                   {it.state === "done" ? (
                     <>
                       <span
-                        className={`hidden items-center gap-1 rounded-full bg-forest/10 px-2.5 py-1 text-[0.6875rem] font-semibold text-forest sm:inline-flex ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-forest/5 px-2.5 py-1 text-[0.6875rem] font-semibold text-forest ${
                           it.fresh
                             ? "motion-ok:animate-[chip-in_0.45s_var(--ease-pop)_both]"
                             : ""
@@ -414,7 +443,7 @@ export default function ProofUploader({
                       <button
                         type="button"
                         onClick={() => remove(it)}
-                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/50 transition-colors duration-150 hover:bg-pin/10 hover:text-pin focus-visible:outline-2 focus-visible:outline-blue"
+                        className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink/70 transition-colors duration-150 hover:bg-pin/10 hover:text-pin focus-visible:outline-2 focus-visible:outline-blue"
                         aria-label={`Remove ${name}`}
                       >
                         <Icon name="trash" className="h-4 w-4" />
@@ -437,8 +466,8 @@ export default function ProofUploader({
         </p>
       )}
 
-      <p className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/60">
-        <Icon name="lock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink/50" />
+      <p className="flex items-start gap-2.5 text-xs leading-relaxed text-ink/70">
+        <Icon name="lock" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink/70" />
         <span>
           Only the admin team can open these files, through links that expire in
           minutes. Nobody else in the Network can see them, and they are deleted

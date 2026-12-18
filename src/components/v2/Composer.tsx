@@ -201,7 +201,7 @@ export default function Composer({
         rows={4}
         maxLength={10000}
         placeholder={PROMPTS[kind]}
-        className="w-full resize-y border-0 bg-transparent text-[1rem] leading-relaxed placeholder:text-ink/70 focus:outline-none"
+        className="w-full resize-y border-0 bg-transparent text-[1rem] leading-relaxed placeholder:text-ink/70 focus:outline-none focus-visible:shadow-[inset_0_-2px_0_var(--color-blue)]"
       />
 
       {photos.length > 0 && (
