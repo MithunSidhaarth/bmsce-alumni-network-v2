@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type TouchEvent } from "react";
 import type { GalleryPhoto } from "@/lib/types";
+import { photoYearLabel } from "@/lib/gallery";
 
 // How close to the end of the currently-loaded photos (by index) before we
 // ask the grid to fetch another batch, so scrolling via the lightbox's
@@ -181,9 +182,9 @@ export default function GalleryLightbox({
         )}
       </div>
 
-      {photo.caption && (
+      {(photo.caption || photoYearLabel(photo)) && (
         <p className="px-6 pb-6 text-center font-sans text-sm text-ivory/80">
-          {photo.caption}
+          {[photo.caption, photoYearLabel(photo)].filter(Boolean).join(" · ")}
         </p>
       )}
       </div>

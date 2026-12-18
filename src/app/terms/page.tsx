@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
@@ -44,7 +45,7 @@ export default function TermsPage() {
             </Reveal>
             <Reveal delay={140}>
               <p className="mt-5 font-sans text-xs font-medium uppercase tracking-[0.2em] text-ink/70">
-                Last updated: July 29, 2026
+                Last updated: December 19, 2026
               </p>
             </Reveal>
 
@@ -56,6 +57,29 @@ export default function TermsPage() {
                   &ldquo;Service&rdquo;). By creating an account or using the
                   Service, you agree to be bound by these Terms. If you do not
                   agree, do not use the Service.
+                </p>
+                <p className={BODY}>
+                  <span className="font-medium text-ink">Who runs the Service.</span>{" "}
+                  The Service is operated by the B.M.S. College of Engineering
+                  Alumni Association (&ldquo;BMSCE Alumni Network,&rdquo;
+                  &ldquo;we,&rdquo; &ldquo;us&rdquo;), working with the
+                  college&rsquo;s alumni-relations office, B.M.S. College of
+                  Engineering, P.O. Box No. 1908, Bull Temple Road, Basavanagudi,
+                  Bengaluru 560019, Karnataka, India. Contact:{" "}
+                  <a
+                    href={`mailto:${EMAIL}`}
+                    className="text-oxblood underline decoration-accent underline-offset-4 transition-colors hover:text-maroon"
+                  >
+                    {EMAIL}
+                  </a>
+                  . How we handle personal data is set out in our{" "}
+                  <Link
+                    href="/privacy"
+                    className="text-oxblood underline decoration-accent underline-offset-4 transition-colors hover:text-maroon"
+                  >
+                    Privacy policy
+                  </Link>
+                  .
                 </p>
 
                 <h2 className={HEADING}>1. Eligibility</h2>
@@ -82,7 +106,7 @@ export default function TermsPage() {
                     account.
                   </Bullet>
                   <Bullet>
-                    You may sign in via Google, LinkedIn, or email/password. You
+                    You may sign in with Google, LinkedIn, or your email address. You
                     are responsible for the security of any third-party account
                     you use to sign in.
                   </Bullet>
@@ -96,8 +120,9 @@ export default function TermsPage() {
                 <h2 className={HEADING}>3. Verification process</h2>
                 <p className={BODY}>
                   New accounts are reviewed by administrators before gaining full
-                  access to member features (including the Directory,
-                  Mentorship, and Careers sections). We reserve sole discretion
+                  access to member features (including the Directory and, where
+                  they are switched on, the Mentorship and Careers sections). We
+                  reserve sole discretion
                   to approve, reject, or later revoke verification status.
                 </p>
 
@@ -156,6 +181,10 @@ export default function TermsPage() {
                 </p>
 
                 <h2 className={HEADING}>6. Job postings and applications</h2>
+                <p className={BODY}>
+                  Sections 6 and 7 apply whenever the Careers and Mentorship
+                  sections are available; they may be paused from time to time.
+                </p>
                 <p className={BODY}>
                   Job and internship postings are submitted by individual alumni
                   members, not vetted or guaranteed by BMSCE Alumni Network. We

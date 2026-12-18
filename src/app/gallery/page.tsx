@@ -7,15 +7,17 @@ import Reveal from "@/components/Reveal";
 import GalleryGrid from "@/components/GalleryGrid";
 import { createClient } from "@/lib/supabase/server";
 import type { GalleryPhoto } from "@/lib/types";
-import { GALLERY_PAGE_SIZE } from "@/lib/gallery";
+import { GALLERY_PAGE_SIZE, GALLERY_SELECT, GALLERY_SELECT_PLAIN, withYear, type GalleryRow } from "@/lib/gallery";
+import { pageMeta } from "@/lib/pageMeta";
+import Link from "next/link";
 import { getMe } from "@/lib/me";
 import EventPhotoGroups, { type EventGroup } from "./EventPhotoGroups";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/gallery" },
+export const metadata: Metadata = pageMeta({
   title: "Gallery: BMSCE Alumni Network",
-  description: "Photos from the BMSCE campus and from the Network around the world.",
-};
+  description: "Photos from the BMSCE campus in Bengaluru and from the Network's reunions and chapters around the world.",
+  path: "/gallery",
+});
 
 export const dynamic = "force-dynamic";
 
@@ -36,22 +38,33 @@ export default async function GalleryPage() {
   // The main grid is the association's own photographs. Members' photos from
   // events are grouped under their event below. Before migration 0052 there
   // is no "source" column: fall back to every photo.
+  // The grid rows carry their event's date (for the year beside a caption)
+  // when the join works; otherwise plain rows.
   let adminOnly = true;
   let { data, error } = await supabase
     .from("gallery_photos")
-    .select(select)
+    .select(GALLERY_SELECT)
     .eq("source", "admin")
     .order("uploaded_at", { ascending: false })
     .range(0, GALLERY_PAGE_SIZE - 1)
-    .returns<GalleryPhoto[]>();
+    .returns<GalleryRow[]>();
+  if (error) {
+    ({ data, error } = await supabase
+      .from("gallery_photos")
+      .select(GALLERY_SELECT_PLAIN)
+      .eq("source", "admin")
+      .order("uploaded_at", { ascending: false })
+      .range(0, GALLERY_PAGE_SIZE - 1)
+      .returns<GalleryRow[]>());
+  }
   if (error) {
     adminOnly = false;
     ({ data, error } = await supabase
       .from("gallery_photos")
-      .select(select)
+      .select(GALLERY_SELECT_PLAIN)
       .order("uploaded_at", { ascending: false })
       .range(0, GALLERY_PAGE_SIZE - 1)
-      .returns<GalleryPhoto[]>());
+      .returns<GalleryRow[]>());
   }
 
   // Signed-in members also see photos members posted from events.
@@ -82,8 +95,21 @@ export default async function GalleryPage() {
   // error looks identical to a genuinely empty gallery otherwise.
   if (error) console.error("gallery_photos fetch failed:", error.message);
 
-  const initialPhotos = data ?? [];
-  const cover = initialPhotos.slice(0, 3);
+  const initialPhotos: GalleryPhoto[] = withYear(data ?? []);
+
+  // The hero prints are the three OLDEST photos, not the newest, so they do
+  // not repeat the first tiles of the grid below. With a small gallery
+  // (everything fits on the first page) any pick would repeat a tile, so
+  // only photos beyond the first row of the grid are used.
+  let cover: GalleryPhoto[] = [];
+  {
+    let q = supabase.from("gallery_photos").select(GALLERY_SELECT_PLAIN);
+    if (adminOnly) q = q.eq("source", "admin");
+    const { data: oldest } = await q.order("uploaded_at", { ascending: true }).limit(3).returns<GalleryPhoto[]>();
+    const firstRow = new Set(initialPhotos.slice(0, 10).map((p) => p.id));
+    cover = (oldest ?? []).filter((p) => !firstRow.has(p.id));
+  }
+  const signedInMember = Boolean(me?.onboarded && !me.banned_at);
 
   return (
     <>
@@ -109,7 +135,7 @@ export default async function GalleryPage() {
               </Reveal>
             </div>
 
-            {/* The three newest photos, laid on the page as pinned prints. */}
+            {/* Three of the oldest photos, laid on the page as pinned prints. */}
             {cover.length === 3 && (
               <Reveal delay={240}>
                 <div aria-hidden="true" className="relative mx-auto aspect-[5/4] w-full max-w-[30rem]">
@@ -132,6 +158,33 @@ export default async function GalleryPage() {
         </section>
 
         {groups.length > 0 && <EventPhotoGroups groups={groups} />}
+
+        {!signedInMember && adminOnly && (
+          <section aria-labelledby="member-photos-title" className="border-t border-gold/30">
+            <div className="mx-auto max-w-7xl px-6 py-10 md:px-10">
+              <div className="sheet flex flex-col gap-4 rounded-2xl border border-ink/15 p-6 text-ink md:flex-row md:items-center md:justify-between md:p-8">
+                <div className="max-w-xl">
+                  <p className="label-mono text-ink/75">From members</p>
+                  <h2 id="member-photos-title" className="mt-2 font-display text-2xl leading-tight text-ink">
+                    Photos from events, posted by members.
+                  </h2>
+                  <p className="mt-2 font-sans text-base leading-relaxed text-ink/80">
+                    Members share their own photos from Alumni Day, reunions and chapter meetups. They are visible to
+                    signed-in members only.
+                  </p>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-3">
+                  <Link href={`/login?next=${encodeURIComponent("/gallery")}`} className="btn">
+                    Sign in to see them
+                  </Link>
+                  <Link href="/join" className="btn btn-ghost">
+                    Join the Network
+                  </Link>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         <section className="border-t border-gold/30">
           <div className="mx-auto max-w-7xl px-6 py-12 md:px-10 md:py-16">

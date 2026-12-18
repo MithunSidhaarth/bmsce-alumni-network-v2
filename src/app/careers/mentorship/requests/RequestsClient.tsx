@@ -100,7 +100,7 @@ function IncomingCard({ req }: { req: ReqView }) {
                 type="button"
                 disabled={busy}
                 onClick={() => respond("accepted")}
-                className="rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
+                className="btn btn-sm disabled:opacity-60"
               >
                 Accept
               </button>

@@ -1,14 +1,14 @@
 # BMSCE Alumni Network
 
-> The alumni network of B.M.S. College of Engineering (BMSCE), Bengaluru, India: the college's own site for its graduates and current students. 31 city and region chapters across 12 countries, a member directory, chapter communities, reunions and events, careers and mentorship, and The Wall, a noticeboard of moments and announcements. Free for every BMSCE graduate and student.
+> The alumni network of B.M.S. College of Engineering (BMSCE), Bengaluru, India: the college's own site for its graduates and current students, run by the B.M.S. College of Engineering Alumni Association with the college's alumni-relations office. 31 city and region chapters across 12 countries, a member directory, chapter communities, reunions and events, and The Wall, a noticeboard of moments and announcements. Free for every BMSCE graduate and student.
 
 ## Key facts
 
 - College: B.M.S. College of Engineering, Bull Temple Road, Basavanagudi, Bengaluru 560019, Karnataka, India. Founded 1946.
 - Network: the BMSCE Alumni Network, founded 2012, at https://bmscealumni.org.
-- Chapters: 31 city and region chapters across 12 countries, including Bengaluru, Mumbai, Delhi, Hyderabad, Pune, London, Dubai, Singapore, New York, San Francisco, Toronto and Sydney.
-- Who can join: any BMSCE graduate or current student, free. Sign in with Google, LinkedIn or an email link; alumni are verified against college records, and current students join as students.
-- Members get: the member directory, their chapter's page and posts, events, careers and mentorship listings, and The Wall.
+- Chapters: 31 city and region chapters across 12 countries, including Bengaluru, Mumbai, Delhi, Hyderabad, Pune, London, Dubai, Singapore, New York, San Francisco, Toronto and Australia.
+- Who can join: any BMSCE graduate or current student, free. Sign in with Google, LinkedIn or an email link; alumni verify by linking LinkedIn or uploading a document such as a college ID card or fee receipt, and current students join as students.
+- Members get: the member directory, their chapter's page and posts, events and event check-in, and The Wall. Careers and mentorship listings appear only while that section is switched on.
 
 ## Pages
 
@@ -20,8 +20,15 @@
 - https://bmscealumni.org/noticeboard - The Wall
 - https://bmscealumni.org/faqs - common questions
 - https://bmscealumni.org/press - press and media
+- https://bmscealumni.org/campus - a hand-drawn map of the campus
+- https://bmscealumni.org/gallery - photos from campus and the chapters
+- https://bmscealumni.org/blog - Blog & Insights (when switched on)
+- https://bmscealumni.org/give-back - support the Network: sponsorship, internships, guest lectures, scholarship pledges, mentoring
+- https://bmscealumni.org/leadership - who runs the Network and how to reach them
 - https://bmscealumni.org/join - how to join
+- https://bmscealumni.org/privacy - privacy policy
+- https://bmscealumni.org/terms - terms and conditions
 
 ## Not public
 
-The member directory (/directory), member profiles (/profile, /p/...) and careers listings (/careers) are private to signed-in members. They are not published for indexing, and member data is not available to crawlers. Contact: bmscealumni@bmsce.ac.in.
+The member directory (/directory), member profiles (/profile, /p/...), members' event photos and careers listings (/careers) are private to signed-in members. They are not published for indexing, and member data is not available to crawlers. Contact: bmscealumni@bmsce.ac.in.

@@ -336,7 +336,7 @@ export default function PostOpeningForm() {
             onClick={publish}
             disabled={busy || !basicsValid}
             title={!basicsValid ? "Fill in title, company and description first" : ""}
-            className="rounded-sm bg-oxblood px-8 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon disabled:opacity-50"
+            className="btn disabled:opacity-50"
           >
             {busy ? "Publishing…" : "Publish opening"}
           </button>

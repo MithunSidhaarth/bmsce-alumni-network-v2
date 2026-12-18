@@ -82,7 +82,7 @@ export function renderDigest(d: DigestContent, unsubscribeUrl: string) {
       </table>
     </td></tr>
     <tr><td style="padding:22px 32px 28px;border-top:1px solid #dadde2;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:#50555b;">
-      You are receiving this because you subscribed to the BMSCE Alumni Network digest.<br>
+      You are receiving this because you are a member of the BMSCE Alumni Network, and members get the digest by email.<br>
       <a href="${unsubscribeUrl}" style="color:#016ed2;">Unsubscribe from this digest</a>
     </td></tr>
   </table>

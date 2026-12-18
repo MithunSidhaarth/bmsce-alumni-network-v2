@@ -9,14 +9,14 @@ import { ARTICLE_CARD, BLOG_CATEGORIES, type ArticleCard } from "@/lib/blog";
 import { longDate } from "@/lib/format";
 import { safeUrl } from "@/lib/url";
 import type { Newsletter } from "@/lib/types";
+import { pageMeta } from "@/lib/pageMeta";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/blog" },
+export const metadata: Metadata = pageMeta({
   title: "Blog & Insights: BMSCE Alumni Network",
   description:
     "Alumni stories, career advice, startup journeys, industry perspectives and campus memories from the BMSCE alumni network.",
-  openGraph: { title: "Blog & Insights: BMSCE Alumni Network", type: "website", images: ["/opengraph-image"] },
-};
+  path: "/blog",
+});
 export const dynamic = "force-dynamic";
 
 function Byline({ a }: { a: ArticleCard }) {
@@ -38,10 +38,14 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
   if (category) query = query.eq("category", category);
   if (q) query = query.textSearch("fts", q, { type: "websearch", config: "english" });
 
-  const [{ data }, { data: pdfs }] = await Promise.all([
+  const [{ data }, { data: pdfs }, { count: publishedCount }] = await Promise.all([
     query,
     supabase.from("newsletters").select("id, year, title, pdf_url, uploaded_by, uploaded_at").order("year", { ascending: false }).order("uploaded_at", { ascending: false }).returns<Newsletter[]>(),
+    // Whether anything is published at all: with nothing, the category chips
+    // and search would only lead to empty pages, so they are hidden.
+    supabase.from("articles").select("id", { count: "exact", head: true }).eq("status", "published"),
   ]);
+  const hasArticles = (publishedCount ?? 0) > 0;
   const articles = (data ?? []) as ArticleCard[];
   const filtered = Boolean(category || q);
   const lead = filtered ? null : (articles.find((a) => a.is_featured) ?? articles[0] ?? null);
@@ -64,6 +68,7 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
           </p>
         </header>
 
+        {hasArticles && (
         <div className="mt-5 flex flex-col gap-3 lg:flex-row lg:items-center">
           <nav aria-label="Categories" className="-mx-5 flex gap-1.5 overflow-x-auto px-5 no-scrollbar md:mx-0 md:flex-wrap md:px-0">
             <Link href="/blog" data-active={!category} className="chip">All</Link>
@@ -78,16 +83,33 @@ export default async function BlogPage({ searchParams }: { searchParams: Promise
             {category && <input type="hidden" name="category" value={category} />}
           </form>
         </div>
+        )}
 
-        {articles.length === 0 && (
+        {articles.length === 0 && filtered && hasArticles && (
           <div className="mx-auto mt-16 max-w-lg text-center">
-            <p className="font-serif text-3xl">{filtered ? "No articles match." : "The first issue is being written."}</p>
-            <p className="mt-3 font-serif text-lg text-ink/70">
-              {filtered
-                ? "Try another category or a different word."
-                : "Articles appear here as soon as the editors publish them. Subscribe below and the first one will find you."}
+            <p className="font-serif text-3xl">No articles match.</p>
+            <p className="mt-3 font-serif text-lg text-ink/70">Try another category or a different word.</p>
+            <Link href="/blog" className="btn btn-sm mt-5">See everything</Link>
+          </div>
+        )}
+
+        {!hasArticles && (
+          <div className="mx-auto mt-16 max-w-lg text-center">
+            <p className="font-serif text-3xl">First stories coming soon.</p>
+            <p className="mt-3 font-serif text-lg text-ink/75">
+              Alumni stories, career lessons and campus memories will appear here as the editors publish them.{" "}
+              <Link href="/join" className="underline underline-offset-4">Join the Network</Link> and the digest will bring
+              the first one to your inbox.
             </p>
-            {filtered ? <Link href="/blog" className="btn btn-sm mt-5">See everything</Link> : me?.role === "admin" ? <Link href="/admin/blog?edit=new" className="btn btn-sm mt-5">Write the first article</Link> : null}
+            {me?.role === "admin" && (
+              <div className="sheet mx-auto mt-8 max-w-md rounded-box border border-ink/15 p-5 text-left text-ink">
+                <p className="label-mono text-ink/75">For admins</p>
+                <p className="mt-2 text-[0.9375rem] leading-relaxed text-ink/80">
+                  Nothing is published yet. Articles you publish in the editor appear here and feed the email digest.
+                </p>
+                <Link href="/admin/blog?edit=new" className="btn btn-sm mt-4">Write the first article</Link>
+              </div>
+            )}
           </div>
         )}
 

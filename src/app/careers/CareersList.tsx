@@ -1,8 +1,8 @@
 import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import Eyebrow from "@/components/Eyebrow";
 import Reveal from "@/components/Reveal";
+import EmptyState from "@/components/v2/EmptyState";
 import CareersTabs from "@/components/CareersTabs";
 import PostingsBrowser, {
   type PostingCard,
@@ -94,9 +94,7 @@ export default async function CareersList({
       <main>
         <section id="top">
           <div className="mx-auto max-w-7xl px-6 pb-6 pt-16 md:px-10 md:pb-8 md:pt-24">
-            <Reveal>
-              <Eyebrow>Careers</Eyebrow>
-            </Reveal>
+            <p className="label-mono text-tangerine">Careers</p>
             <Reveal delay={80}>
               <h1 className="mt-6 max-w-3xl font-display text-[clamp(2.5rem,7vw,5rem)] leading-[1.02] tracking-tight text-ink">
                 {heading}
@@ -112,15 +110,15 @@ export default async function CareersList({
                 <div className="mt-8 flex flex-wrap items-center gap-5">
                   <Link
                     href="/careers/post"
-                    className="inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                    className="btn"
                   >
                     Post an opening
                   </Link>
                   <Link
                     href="/careers/my-postings"
-                    className="font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
+                    className="btn btn-ghost"
                   >
-                    My postings and applications →
+                    My postings and applications
                   </Link>
                 </div>
               </Reveal>
@@ -138,7 +136,7 @@ export default async function CareersList({
                 title="Sign in to see openings."
                 body="The careers board is for members of the Network."
                 cta="Sign in"
-                href="/login"
+                href="/login?next=/careers/jobs"
               />
             ) : !verified ? (
               <Gate
@@ -174,18 +172,5 @@ function Gate({
   cta: string;
   href: string;
 }) {
-  return (
-    <div className="mt-4 rounded-2xl border border-dashed border-gold/40 bg-ivory-dim/40 px-6 py-20 text-center">
-      <p className="font-display text-2xl italic text-ink">{title}</p>
-      <p className="mx-auto mt-3 max-w-sm font-sans text-sm leading-relaxed text-ink/70">
-        {body}
-      </p>
-      <Link
-        href={href}
-        className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
-      >
-        {cta}
-      </Link>
-    </div>
-  );
+  return <EmptyState title={title} body={body} action={{ href, label: cta }} />;
 }

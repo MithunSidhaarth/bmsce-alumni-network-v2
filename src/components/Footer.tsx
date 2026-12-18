@@ -137,10 +137,12 @@ export default function Footer() {
   );
 }
 
-// Cities where BMSCE alumni live and meet, for the drifting band.
+// Chapters, for the drifting band. Names exactly as in src/data/chapters.ts
+// (the chapters table's starter list), so the band never names a chapter
+// that does not exist.
 const CITIES = [
-  "Bengaluru", "Pune", "Hyderabad", "Chennai", "Mumbai", "Delhi NCR",
-  "San Francisco Bay Area", "Seattle", "New York", "London", "Dubai", "Singapore", "Sydney", "Toronto",
+  "Bengaluru", "Pune", "Hyderabad", "Mumbai", "Delhi",
+  "San Francisco", "Seattle", "New York", "London", "Dubai", "Singapore", "Australia", "Toronto",
 ];
 
 // The time on campus, in the college's own words. Rendered after mount so the
