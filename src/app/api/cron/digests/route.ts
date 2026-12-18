@@ -5,7 +5,10 @@ import { dispatchMessageEmails } from "@/lib/messageEmail";
 import { isCronRequest, serverClient, serverSecret } from "@/lib/server/cron";
 
 // Sends email digests whose scheduled time has passed. Runs daily from
-// vercel.json; each run drains every digest that is due.
+// vercel.json; each run drains every digest that is due, and resumes any
+// digest an earlier run left part-sent. Digests get a shared time budget that
+// ends well before maxDuration, leaving room for push and message emails; a
+// digest still going when it runs out is paused and continued next run.
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
 
@@ -19,11 +22,14 @@ export async function GET(request: Request) {
   }
   const supabase = serverClient();
   const outcomes: unknown[] = [];
+  const deadline = Date.now() + 230_000;
   try {
     for (let i = 0; i < 5; i++) {
-      const outcome = await sendDigest(supabase, { secret, digestId: null });
+      if (Date.now() > deadline - 50_000) break;
+      const outcome = await sendDigest(supabase, { secret, digestId: null, deadline });
       if (!outcome.sent && outcome.reason === "Nothing to send.") break;
       outcomes.push(outcome);
+      if (outcome.sent && outcome.paused) break;
     }
     const push = await dispatchPush();
     const messageEmails = await dispatchMessageEmails();
