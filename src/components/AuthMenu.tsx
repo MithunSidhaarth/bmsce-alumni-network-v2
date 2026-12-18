@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { signOutThisDevice } from "@/lib/signOut";
 import { useAuth } from "@/components/AuthProvider";
 import MemberPhoto from "@/components/MemberPhoto";
 
@@ -26,8 +26,7 @@ export default function AuthMenu({ variant = "desktop" }: { variant?: "desktop" 
   }, []);
 
   const signOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
+    await signOutThisDevice();
     setOpen(false);
     router.push("/");
     router.refresh();

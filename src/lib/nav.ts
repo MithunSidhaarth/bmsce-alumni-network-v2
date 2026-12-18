@@ -38,3 +38,24 @@ export function safeNextPath(next: string | null | undefined): string {
   }
   return out;
 }
+
+/** Why a sign-in attempt came back to /login. */
+export type SignInError = "cancelled" | "expired" | "auth";
+
+export function signInError(value: string | null | undefined): SignInError | null {
+  if (!value) return null;
+  return value === "cancelled" || value === "expired" ? value : "auth";
+}
+
+/**
+ * "/login?error=…&as=…&next=…": back to sign-in after a failed attempt,
+ * keeping where the member was going (e.g. a QR check-in) and the
+ * student/alumni choice.
+ */
+export function loginErrorPath(error: SignInError, next?: string | null, as?: string | null): string {
+  const params = new URLSearchParams({ error });
+  if (as === "student" || as === "alumni") params.set("as", as);
+  const dest = safeNextPath(next);
+  if (dest !== "/" && !dest.startsWith("/login")) params.set("next", dest);
+  return `/login?${params.toString()}`;
+}

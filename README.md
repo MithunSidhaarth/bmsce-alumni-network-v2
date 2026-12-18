@@ -236,23 +236,46 @@ These cannot be set from code:
    domain (the same value as `NEXT_PUBLIC_SITE_URL`) and add these to the
    redirect allow-list. Every email link (sign-up confirmation, login link,
    password reset) and every Google or LinkedIn sign-in comes back through
-   the callback, with query parameters, so allow the wildcard:
-   - `https://<domain>/auth/callback**`
-   - `https://*-<vercel-team>.vercel.app/auth/callback**` for preview deploys
-   - `http://localhost:3000/auth/callback**` for local development
+   the callback or `/auth/confirm`, with query parameters:
+   - `https://<domain>/auth/callback`, `https://<domain>/auth/callback?**`
+   - `https://<domain>/auth/confirm?**`
+   - `https://<domain>/onboarding/verify**`
+
+   Keep preview deploys and `localhost` on a separate Supabase project: a
+   `*.vercel.app` wildcard lets any Vercel project receive sign-in codes.
+   The app itself builds post-login redirects from `NEXT_PUBLIC_SITE_URL`
+   and only uses a deployment's own URL when `VERCEL_ENV=preview`
+   (`src/lib/server/authBase.ts`).
 2. **Authentication, Providers:** add Google and LinkedIn credentials if you
    want those sign-in buttons to work. Email and password works out of the box.
 3. **Authentication, SMTP:** add a real SMTP sender. The built-in one only
    delivers to project team members and is heavily rate limited. Every email
-   sign-in feature below depends on it.
+   sign-in feature below depends on it. The Resend account behind the
+   newsletter works: host `smtp.resend.com`, port `465`, user `resend`,
+   password a Resend API key, sender an address on the verified domain
+   (the same one as `NEWSLETTER_FROM`). Turn **click tracking off** for that
+   domain in Resend, or it rewrites the sign-in links and they stop working.
+   Then raise **Rate Limits, emails sent per hour** above the default.
 4. **Authentication, Providers, Email:** keep Email enabled with **Confirm
    email** on. Sign-up with any address relies on the confirmation: an
    account cannot sign in until its address is confirmed, and a
    `@bmsce.ac.in` account is only treated as a verified student because
    confirming it proves the person reads that inbox.
-5. **Authentication, Email Templates:** the defaults work (they use
-   `{{ .ConfirmationURL }}`). Edit the wording of "Confirm signup",
-   "Magic Link" and "Reset Password" to match the site if you like.
+5. **Authentication, Email Templates:** branded templates live in
+   `supabase/templates/` (Confirm signup, Magic link, Reset password, Invite,
+   Change email). Apply them and check every setting above in one go with a
+   personal access token from https://supabase.com/dashboard/account/tokens:
+
+   ```sh
+   SUPABASE_ACCESS_TOKEN=sbp_... node scripts/auth-emails.mjs apply
+   SUPABASE_ACCESS_TOKEN=sbp_... node scripts/auth-emails.mjs check
+   ```
+
+   Or paste each file into the matching template in the dashboard. They load
+   the logo from `https://bmscealumni.org/brand/logo-white.png`, so keep that
+   file deployed. Every link points at `/auth/confirm` with a token hash, so
+   email links work in any browser; see `supabase/templates/README.md` for
+   why, and for the exact Redirect URLs allow-list (no `*.vercel.app`).
 
 ### Email sign-in
 

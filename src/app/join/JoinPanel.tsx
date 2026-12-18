@@ -40,11 +40,13 @@ export default function JoinPanel({
 
   const pick = (a: "alumni" | "student") => {
     setAudience(a);
-    window.history.replaceState(
-      null,
-      "",
-      a === "student" ? "/join?as=student" : "/join"
-    );
+    // Keep `next` (e.g. a QR check-in) so a reload or a shared link still
+    // lands there after joining.
+    const params = new URLSearchParams();
+    if (a === "student") params.set("as", "student");
+    if (next !== "/") params.set("next", next);
+    const q = params.toString();
+    window.history.replaceState(null, "", q ? `/join?${q}` : "/join");
   };
 
   return (

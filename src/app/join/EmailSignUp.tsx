@@ -2,8 +2,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { onboardingPath } from "@/lib/onboarding";
+import Link from "next/link";
 import Icon from "@/components/v2/Icon";
+import { useBackForwardReset } from "@/lib/useBackForwardReset";
 import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
 // Join with any email address (Gmail, Hotmail, Yahoo, a work address...).
@@ -37,8 +38,11 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ field?: "name" | "email" | "pw"; text: string } | null>(null);
   const [sent, setSent] = useState<string | null>(null);
+  const [existing, setExisting] = useState<string | null>(null);
   const [wait, setWait] = useState(0);
   const score = useMemo(() => strength(pw), [pw]);
+
+  useBackForwardReset(() => setBusy(false));
 
   useEffect(() => {
     if (wait <= 0) return;
@@ -79,10 +83,19 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
       );
       return;
     }
-    // With email confirmation on, there is no session until the link is
-    // opened. (If confirmation were ever switched off, carry on straight in.)
+    // Confirmation must be on: an account is only trusted once its owner has
+    // opened the link. If the project ever hands back a session straight
+    // away, confirmation is off; fail closed rather than sign in on an
+    // address nobody has proven (security-2 C1).
     if (data.session) {
-      window.location.href = onboardingPath(userType, next);
+      await createClient().auth.signOut({ scope: "local" });
+      setError({ text: "Email sign-up is unavailable just now. Use Google or LinkedIn, or try again later." });
+      return;
+    }
+    // An address that already has an account (email, Google or LinkedIn)
+    // comes back as a user with no identities, and no email is sent.
+    if (data.user && (data.user.identities?.length ?? 0) === 0) {
+      setExisting(to);
       return;
     }
     setSent(to);
@@ -110,6 +123,35 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
         </span>
         <Icon name="arrow" className="auth-go h-4 w-4" />
       </button>
+    );
+  }
+
+  if (existing) {
+    const loginParams = new URLSearchParams();
+    if (userType === "student") loginParams.set("as", "student");
+    if (next !== "/") loginParams.set("next", next);
+    const loginHref = loginParams.toString() ? `/login?${loginParams.toString()}` : "/login";
+    return (
+      <div className="ob-stagger rounded-box border border-ink/10 bg-paper px-5 py-7 text-center shadow-[var(--shadow-sheet)]" role="status">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-blue/10 text-blue">
+          <Icon name="mail" className="h-6 w-6" />
+        </span>
+        <p className="mt-4 font-display text-2xl leading-tight">You may already have an account</p>
+        <p className="mx-auto mt-2 max-w-xs text-sm leading-relaxed text-ink/70">
+          <span className="font-semibold text-ink">{existing}</span> looks like it is already registered, so we did not send a
+          new link. Sign in instead: with Google or LinkedIn if that is how you joined, or with an email link. Forgot your
+          password? Reset it from the sign-in page.
+        </p>
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <Link href={loginHref} className="btn btn-sm">
+            Sign in
+            <Icon name="arrow" className="h-4 w-4" />
+          </Link>
+          <button type="button" onClick={() => { setExisting(null); setError(null); }} className="btn btn-ghost btn-sm">
+            Use a different email
+          </button>
+        </div>
+      </div>
     );
   }
 

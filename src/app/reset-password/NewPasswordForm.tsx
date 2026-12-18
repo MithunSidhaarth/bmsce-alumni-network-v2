@@ -21,7 +21,7 @@ function strength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
 
 const BAR = ["bg-pin", "bg-pin", "bg-[#d98a1c]", "bg-sky", "bg-blue"];
 
-export default function NewPasswordForm() {
+export default function NewPasswordForm({ next = "/" }: { next?: string }) {
   const [pw, setPw] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
@@ -51,7 +51,7 @@ export default function NewPasswordForm() {
     }
     setDone(true);
     setTimeout(() => {
-      window.location.href = "/";
+      window.location.href = next;
     }, 1800);
   };
 
@@ -62,7 +62,7 @@ export default function NewPasswordForm() {
           <Icon name="check" className="h-6 w-6" />
         </span>
         <p className="mt-4 font-display text-2xl">Password updated</p>
-        <p className="mt-1 text-sm text-ink/70">Taking you to your feed…</p>
+        <p className="mt-1 text-sm text-ink/70">{next === "/" ? "Taking you to your feed…" : "Taking you back to where you were…"}</p>
       </div>
     );
   }

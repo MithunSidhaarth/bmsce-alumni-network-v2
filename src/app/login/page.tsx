@@ -8,7 +8,7 @@ import LoginPanel from "./LoginPanel";
 import NetworkPulse from "@/components/v2/NetworkPulse";
 import { Typewriter } from "@/components/v2/Typewriter";
 import { createClient } from "@/lib/supabase/server";
-import { safeNextPath } from "@/lib/nav";
+import { safeNextPath, signInError } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
 
@@ -119,7 +119,7 @@ export default async function LoginPage({ searchParams }: Props) {
               </>
             }
           >
-            <LoginPanel initialStudent={isStudent} next={next} error={!!error} />
+            <LoginPanel initialStudent={isStudent} next={next} error={signInError(error)} />
           </AuthSplit>
         </section>
       </main>
