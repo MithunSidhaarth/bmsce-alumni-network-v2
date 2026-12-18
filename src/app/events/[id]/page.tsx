@@ -170,7 +170,12 @@ export default async function EventPage({ params, searchParams }: Props) {
     (status ? new Date(status.closesAt).getTime() : date.getTime()) < Date.now();
   const place = [event.location, event.state, event.country].filter(Boolean).join(", ");
   const external = safeUrl(event.rsvp_url);
-  const cover = safeUrl(event.cover_image_url);
+  // An absolute https URL, or a file served by this site ("/events/…"). Our
+  // own domain is turned into a path, so previews load their own copy.
+  const rawCover = (event.cover_image_url ?? "").trim();
+  const cover = /^\/[^/\\]/.test(rawCover)
+    ? rawCover
+    : safeUrl(rawCover)?.replace(/^https:\/\/(www\.)?bmscealumni\.org(?=\/)/, "") ?? null;
   const mapHref = place ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place)}` : null;
   const shortDate = validDate
     ? date.toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "long" })
@@ -315,6 +320,25 @@ export default async function EventPage({ params, searchParams }: Props) {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src="/brand/logo-white.png" alt="BMSCE Alumni Network" width={503} height={177} className="h-9 w-auto md:h-11" />
                 </div>
+
+                {cover && (
+                  // The event's own cover, as a print taped to the board.
+                  <figure className="keep-day relative mx-auto mt-8 max-w-5xl rotate-[-0.6deg] rounded-md bg-white p-2 shadow-[var(--shadow-lift)] sm:p-3 md:mt-12">
+                    <span className="tape tape-left" aria-hidden="true" />
+                    <span className="tape tape-right tape-lime" aria-hidden="true" />
+                    <div className="aspect-[16/10] overflow-hidden rounded-sm bg-brand-ink sm:aspect-[16/9]">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={cover}
+                        alt={`${event.title}: cover picture`}
+                        width={1600}
+                        height={900}
+                        fetchPriority="high"
+                        className="h-full w-full object-cover"
+                      />
+                    </div>
+                  </figure>
+                )}
 
                 <div className="mt-10 grid items-end gap-10 md:mt-16 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.75fr)] lg:gap-14">
                   <header>

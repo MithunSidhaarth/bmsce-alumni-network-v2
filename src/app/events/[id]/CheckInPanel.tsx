@@ -246,7 +246,7 @@ export default function CheckInPanel({
     setMine(r.checked_in_at ?? new Date().toISOString());
     if (typeof r.count === "number") setCount(r.count);
     if (r.code_tried && r.code_ok === false) {
-      setNote("You're checked in. The venue code had expired, so scan the screen at the entrance again to confirm you're on campus.");
+      setNote("Your attendance is marked. The venue code had expired, so scan the screen at the entrance again to confirm you're on campus.");
     }
     setNeedCode(false);
     setJustNow(true);
@@ -306,7 +306,7 @@ export default function CheckInPanel({
         />
       </label>
       <button type="submit" className="btn btn-paper min-h-12" disabled={busy || !typed.trim()}>
-        {busy ? "Checking…" : "Check in"}
+        {busy ? "Marking…" : "Mark attendance"}
       </button>
       <p id="code-help" className="text-sm text-white/80 sm:sr-only">
         Scan the QR on the screen at the entrance, or type the code under it.
@@ -350,11 +350,11 @@ export default function CheckInPanel({
           <div className="sheet relative max-w-xl px-5 pb-5 pt-5 text-ink">
             <p>
               <span className={`stamp text-forest ${justNow ? "motion-safe:animate-[var(--animate-pin-pop)]" : ""}`}>
-                <Icon name="check" className="h-3.5 w-3.5" /> Checked in
+                <Icon name="check" className="h-3.5 w-3.5" /> Attendance marked
               </span>
             </p>
             <p className="mt-4 font-display text-2xl leading-tight md:text-3xl">
-              You&rsquo;re checked in at {clockTime(mine)}.
+              You&rsquo;ve marked your attendance: {clockTime(mine)}.
             </p>
             <p className="serif-accent mt-1 text-[1.4rem] text-red">Welcome home.</p>
             <p className="mt-2 text-sm text-ink/75">Your card is on the wall below, so your batchmates can find you.</p>
@@ -374,19 +374,19 @@ export default function CheckInPanel({
           <div className="inline-flex flex-col gap-1 rounded-box border border-white/25 bg-white/10 px-5 py-4 text-white">
             <span className="text-sm font-semibold text-white/80">Not yet</span>
             <span className="font-display text-2xl">
-              Check-in opens on {shortDay(opensAt)}
+              Attendance opens on {shortDay(opensAt)}
               {isMidnightIST(opensAt) ? "" : `, ${clockTime(opensAt)}`}
             </span>
             {!signedIn && (
               <Link href={loginHref} className="mt-2 text-sm font-semibold text-white underline underline-offset-4">
-                Sign in now, so you&rsquo;re ready at the gate
+                Sign in now, so you can mark your attendance at the gate
               </Link>
             )}
           </div>
         ) : phase === "after" ? (
           <div className="inline-flex flex-col gap-1 rounded-box border border-white/25 bg-white/10 px-5 py-4 text-white">
             <span className="text-sm font-semibold text-white/80">That&rsquo;s a wrap</span>
-            <span className="font-display text-2xl">Check-in closed: {countLine}.</span>
+            <span className="font-display text-2xl">Attendance closed: {countLine}.</span>
           </div>
         ) : !signedIn ? (
           <div className="flex flex-col gap-3">
@@ -394,7 +394,7 @@ export default function CheckInPanel({
               href={loginHref}
               className={`btn btn-paper min-h-16 w-full px-8 text-lg sm:w-auto sm:self-start ${highlight ? "ring-4 ring-sky ring-offset-4 ring-offset-board motion-safe:animate-pulse" : ""}`}
             >
-              Sign in to check in <Icon name="arrow" className="h-5 w-5" />
+              Sign in to mark your attendance <Icon name="arrow" className="h-5 w-5" />
             </Link>
             <p className="text-sm text-white/85">
               First time here?{" "}
@@ -404,12 +404,12 @@ export default function CheckInPanel({
               >
                 Join in a minute
               </Link>{" "}
-              and you&rsquo;ll come straight back to check in.
+              and you&rsquo;ll come straight back here.
             </p>
           </div>
         ) : block === "suspended" ? (
           <div className="inline-flex max-w-xl flex-col gap-1 rounded-box border border-white/25 bg-white/10 px-5 py-4 text-white">
-            <span className="font-display text-xl">Your account can&rsquo;t check in right now.</span>
+            <span className="font-display text-xl">Your account can&rsquo;t mark attendance right now.</span>
             <span className="text-sm text-white/85">
               The admins have paused it. Ask at the registration desk and they&rsquo;ll mark you in.
             </span>
@@ -417,12 +417,12 @@ export default function CheckInPanel({
         ) : !canCheckIn ? (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <Link href={onboardingHref} className="btn btn-paper min-h-16 w-full px-8 text-lg sm:w-auto">
-              Add your name and batch to check in <Icon name="arrow" className="h-5 w-5" />
+              Add your name and batch to mark your attendance <Icon name="arrow" className="h-5 w-5" />
             </Link>
           </div>
         ) : needCode ? (
           <div>
-            <p className="font-display text-2xl text-white">Scan the screen at the entrance to check in.</p>
+            <p className="font-display text-2xl text-white">Scan the screen at the entrance to mark your attendance.</p>
             {codeForm}
           </div>
         ) : (
@@ -434,9 +434,9 @@ export default function CheckInPanel({
               className={`btn btn-paper min-h-[4.5rem] w-full px-8 text-lg font-bold sm:w-auto sm:text-xl ${highlight ? "ring-4 ring-sky ring-offset-4 ring-offset-board motion-safe:animate-pulse" : ""}`}
             >
               <Icon name="pin" className="h-6 w-6 text-red" />
-              {busy ? "Checking you in…" : "I’m here: mark my attendance"}
+              {busy ? "Marking your attendance…" : "Mark my attendance"}
             </button>
-            <p className="mt-3 text-sm text-white/80">One tap. Members who are signed in will see you on the wall.</p>
+            <p className="mt-3 text-sm text-white/80">One tap to say you&rsquo;re here. Members who are signed in will see you on the wall.</p>
           </div>
         )}
         {error && (
@@ -468,7 +468,7 @@ export default function CheckInPanel({
           </p>
         ) : people.length === 0 ? (
           <p className="serif-accent mt-6 text-[1.4rem] text-white/85">
-            {phase === "after" ? "Nobody checked in this time." : "The wall is waiting for its first card. Be the one."}
+            {phase === "after" ? "Nobody marked their attendance this time." : "The wall is waiting for its first card. Be the one."}
           </p>
         ) : (
           <>
@@ -525,7 +525,7 @@ export default function CheckInPanel({
               </p>
             )}
             {filtered.length === 0 ? (
-              <p className="mt-6 text-white/85">Nobody matches yet. They may not have checked in.</p>
+              <p className="mt-6 text-white/85">Nobody matches yet. They may not have marked their attendance.</p>
             ) : (
               <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
                 {filtered.map((a) => {

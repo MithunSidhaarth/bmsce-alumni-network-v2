@@ -21,7 +21,7 @@ export default function CheckinBanner({
       <p className="flex items-start gap-2.5 font-display text-xl font-bold leading-snug">
         <Icon name="pin" className="mt-1 h-5 w-5 shrink-0 text-red" />
         <span>
-          {mode === "login" ? "Sign in to check in to " : "Join to check in to "}
+          {mode === "login" ? "Sign in to mark your attendance at " : "Join to mark your attendance at "}
           <span className="[overflow-wrap:anywhere]">{title}</span>
         </span>
       </p>
@@ -32,7 +32,7 @@ export default function CheckinBanner({
             <Link href={otherHref} className="font-semibold text-blue underline underline-offset-4">
               Create your account
             </Link>
-            . It takes a minute: your name, year and branch, and you&rsquo;re back here to check in.
+            . It takes a minute: your name, year and branch, and you&rsquo;re back here to mark your attendance.
           </>
         ) : (
           <>

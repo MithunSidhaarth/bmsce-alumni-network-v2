@@ -89,7 +89,7 @@ export default function QuickProfile({
   return (
     <div className="mx-auto max-w-lg">
       <p className="text-sm font-semibold text-accent">
-        {eventTitle ? `Checking in to ${eventTitle}` : "Checking in"}
+        {eventTitle ? `Marking your attendance at ${eventTitle}` : "Marking your attendance"}
       </p>
       <h1 className="mt-3 font-display text-[clamp(2rem,7vw,3rem)] leading-[1.02] tracking-tight">
         Three things, then you&rsquo;re in.
@@ -163,7 +163,7 @@ export default function QuickProfile({
         {failure && <p role="alert" className="text-sm font-semibold text-pin">{failure}</p>}
 
         <button type="submit" className="btn min-h-14 text-lg" disabled={saving}>
-          {saving ? "Saving…" : "Save and check in"} <Icon name="arrow" className="h-5 w-5" />
+          {saving ? "Saving…" : "Save and mark my attendance"} <Icon name="arrow" className="h-5 w-5" />
         </button>
         <Link href={fullHref} className="self-center text-sm font-semibold text-ink underline underline-offset-4 hover:no-underline">
           I&rsquo;d rather fill in my whole profile now
