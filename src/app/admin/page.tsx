@@ -2,11 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import SeriesChart from "@/components/v2/admin/SeriesChart";
 import { AdminHeader, Empty, Panel, Pill, Stat, table } from "@/components/v2/admin/ui";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import { shortDate, timeAgo } from "@/lib/format";
-import AdminAlertsPanel, { type AlertPrefs } from "./AdminAlertsPanel";
 
-export const metadata: Metadata = { title: "Admin: BMSCE Alumni Network" };
+export const metadata: Metadata = { title: "Analytics · Admin" };
 export const dynamic = "force-dynamic";
 
 const RANGES = [7, 30, 90, 365];
@@ -26,27 +25,14 @@ type Metrics = {
 };
 
 export default async function AdminOverview({ searchParams }: { searchParams: Promise<{ range?: string }> }) {
-  const { supabase, me } = await requireAdmin();
+  const { supabase, me } = await requireAdminPage();
   const days = RANGES.includes(Number((await searchParams).range)) ? Number((await searchParams).range) : 30;
-  const [{ data, error }, prefsRes, pendingRes] = await Promise.all([
+  const [{ data, error }, prefsRes, pendingRes, pushRes] = await Promise.all([
     supabase.rpc("admin_metrics", { p_days: days }),
-    supabase
-      .from("admin_alert_prefs")
-      .select("signups, verification, decisions, safety, events, system")
-      .eq("admin_id", me.id)
-      .maybeSingle(),
+    supabase.from("admin_alert_prefs").select("admin_id").eq("admin_id", me.id).maybeSingle(),
     supabase.from("profiles").select("id", { count: "exact", head: true }).eq("verification_status", "unverified"),
+    supabase.from("push_subscriptions").select("endpoint", { count: "exact", head: true }).eq("user_id", me.id),
   ]);
-  // Before migration 0054 the table does not exist: show the defaults.
-  const alertPrefs: AlertPrefs = {
-    signups: "email",
-    verification: "email",
-    decisions: "email",
-    safety: "email",
-    events: "email",
-    system: "email",
-    ...((prefsRes.data as AlertPrefs | null) ?? {}),
-  };
   const pendingNow = pendingRes.count ?? 0;
   const m = data as Metrics | null;
 
@@ -77,6 +63,47 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
           ))}
         </div>
       </AdminHeader>
+
+      <StartHere
+        items={[
+          {
+            done: Boolean(prefsRes.data),
+            href: "/admin/settings#admin-alerts",
+            title: "Choose how admin alerts reach you",
+            hint: "In-app, push or email, per kind of alert. Security alerts always email.",
+          },
+          {
+            done: (pushRes.count ?? 0) > 0,
+            href: "/notifications",
+            title: "Turn on notifications on your phone",
+            hint: "So sign-ups, reports and check-in milestones reach you away from the desk.",
+          },
+          {
+            done: pendingNow === 0,
+            href: "/admin/review",
+            title: "Work through the verification queue",
+            hint: "Start with “Ready to review”: LinkedIn linked or a document sent. Oldest first.",
+          },
+          {
+            done: m.content.open_reports === 0,
+            href: "/admin/reports",
+            title: "Close any open reports",
+            hint: "Dismiss, warn, hide the content, suspend or ban. Every outcome is logged.",
+          },
+          {
+            done: null,
+            href: "/admin/activity",
+            title: "See what other admins did",
+            hint: "Activity lists every admin and verifier action: who, what and when.",
+          },
+          {
+            done: null,
+            href: "/admin/settings",
+            title: "Know the site switches",
+            hint: "The verification step, Careers and Blog are turned on and off in Settings.",
+          },
+        ]}
+      />
 
       {pendingNow > 0 && (
         <Link
@@ -226,11 +253,14 @@ export default async function AdminOverview({ searchParams }: { searchParams: Pr
         </Panel>
       </div>
 
-      <div id="admin-alerts" className="scroll-mt-24">
-        <Panel title="Admin alerts">
-          <AdminAlertsPanel initial={alertPrefs} />
-        </Panel>
-      </div>
+      {/* Old links (emails, the notifications page) point here. */}
+      <p id="admin-alerts" className="scroll-mt-24 text-sm text-ink/75">
+        Your admin alert choices are in{" "}
+        <Link href="/admin/settings#admin-alerts" className="font-semibold text-ink underline">
+          Settings
+        </Link>
+        .
+      </p>
     </>
   );
 }
@@ -241,5 +271,38 @@ function Row({ k, v }: { k: string; v: number | string }) {
       <dt className="text-xs text-ink/70">{k}</dt>
       <dd className="font-display text-xl font-bold">{v}</dd>
     </div>
+  );
+}
+
+function StartHere({ items }: { items: { done: boolean | null; href: string; title: string; hint: string }[] }) {
+  const left = items.filter((i) => i.done === false).length;
+  return (
+    <details open={left > 0} className="keep-day mb-6 rounded-md border border-ink/15 bg-paper text-ink">
+      <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2 px-5 py-3 text-[0.9375rem] font-bold">
+        New admin? Start here
+        <span className="text-sm font-normal text-ink/75">{left === 0 ? "All done" : `${left} to do`}</span>
+      </summary>
+      <ol className="grid gap-2 border-t border-ink/10 px-5 py-4 sm:grid-cols-2">
+        {items.map((i) => (
+          <li key={i.href + i.title}>
+            <Link href={i.href} className="flex items-start gap-3 rounded-md px-2 py-2 hover:bg-ink/[0.05]">
+              <span
+                aria-hidden="true"
+                className={`mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
+                  i.done ? "border-blue bg-blue text-white" : "border-ink/60 text-ink"
+                }`}
+              >
+                {i.done ? "✓" : ""}
+              </span>
+              <span>
+                <span className="block text-sm font-semibold underline">{i.title}</span>
+                <span className="block text-sm text-ink/75">{i.hint}</span>
+                {i.done !== null && <span className="sr-only">{i.done ? "Done." : "Not done yet."}</span>}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ol>
+    </details>
   );
 }

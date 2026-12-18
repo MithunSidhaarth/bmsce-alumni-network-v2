@@ -1,16 +1,16 @@
 import type { Metadata } from "next";
 import AddSocialPost from "./AddSocialPost";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/staff";
 import type { SocialPost } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Admin · Social posts: BMSCE Alumni Network",
+  title: "Instagram posts by hand · Admin",
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminSocialPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdminPage("/admin/social");
 
   const { data: recent } = await supabase
     .from("social_posts")

@@ -3,7 +3,7 @@ import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Panel, Pill, table } from "@/components/v2/admin/ui";
 import { addManualNotice, featureOnWall, saveWallSettings, updateNotice } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { requireAdminPage } from "@/lib/staff";
 import { shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "The Wall · Admin" };
@@ -33,7 +33,7 @@ const describe = (i: Item) =>
 
 export default async function WallAdmin({ searchParams }: { searchParams: Promise<{ show?: string }> }) {
   const show = (await searchParams).show ?? "live";
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPage("/admin/noticeboard");
   const now = new Date().toISOString();
 
   let q = supabase

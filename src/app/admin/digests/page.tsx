@@ -2,16 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Panel, Pill, Stat, table } from "@/components/v2/admin/ui";
-import { deleteDigest, removeSubscriber, saveDigest, sendDigestNow } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { deleteDigest, removeSubscriber, saveDigest } from "../manage";
+import { requireAdminPage } from "@/lib/staff";
 import { mailerConfigured } from "@/lib/newsletter";
 import { clockTime, shortDate } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Email digests · Admin" };
 export const dynamic = "force-dynamic";
-// "Send now" / "Resume sending" run as server actions on this page; the
-// sender pauses itself at ~270 s and leaves the rest for the next run.
-export const maxDuration = 300;
 
 const STATUS: Record<string, { tone: "good" | "warn" | "bad" | "neutral"; label: string }> = {
   draft: { tone: "neutral", label: "Draft" },
@@ -24,21 +21,14 @@ const STATUS: Record<string, { tone: "good" | "warn" | "bad" | "neutral"; label:
 type Digest = {
   id: string; subject: string; preheader: string | null; intro: string | null; article_ids: string[]; status: string;
   scheduled_at: string | null; sent_at: string | null; recipients: number; delivered: number; failed: number; last_error: string | null; created_at: string;
-  claimed_at?: string | null;
 };
-
-// A digest in 'sending' whose sender paused or stopped heart-beating (15 min,
-// matching digest_claim) can be resumed; the rest is still going out.
-const STALE_MS = 15 * 60 * 1000;
-const resumable = (d: Digest) =>
-  d.status === "sending" && (!d.claimed_at || Date.now() - new Date(d.claimed_at).getTime() > STALE_MS);
 
 // yyyy-mm-ddThh:mm in India time, for <input type="datetime-local">.
 const istLocal = (iso: string) => new Date(new Date(iso).getTime() + 5.5 * 3600 * 1000).toISOString().slice(0, 16);
 
 export default async function DigestsAdmin({ searchParams }: { searchParams: Promise<{ edit?: string; subscribers?: string }> }) {
   const sp = await searchParams;
-  const { supabase } = await requireAdmin();
+  const { supabase } = await requireAdminPage("/admin/digests");
   const [{ data: digests }, { data: articles }, subs, { data: subList }] = await Promise.all([
     supabase.from("newsletter_digests").select("*").order("created_at", { ascending: false }).limit(40),
     supabase.from("articles").select("id, title, category, published_at").eq("status", "published").order("published_at", { ascending: false }).limit(40),
@@ -58,7 +48,7 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
     <>
       <AdminHeader
         title="Email digests"
-        lead="Pick published articles, add a short note, preview the email, then send it now or schedule it. Every recipient subscribed with explicit consent and every email carries a one-click unsubscribe link."
+        lead="Pick published articles, add a short note, preview the email, then send it now or schedule it. Members are subscribed when they join and can opt out at any time; every email carries a one-click unsubscribe link."
       >
         <Link href="/admin/digests?edit=new" className="btn btn-sm">New digest</Link>
       </AdminHeader>
@@ -91,7 +81,7 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
               <label className="sm:col-span-2"><span className="field-label">Preview text (shown after the subject in most inboxes)</span><input name="preheader" defaultValue={editing?.preheader ?? ""} className="field" maxLength={140} disabled={!editable} /></label>
               <label className="sm:col-span-2"><span className="field-label">Opening note (optional)</span><textarea name="intro" defaultValue={editing?.intro ?? ""} rows={3} className="field" disabled={!editable} /></label>
               <fieldset className="sm:col-span-2">
-                <legend className="field-label">Articles to include, in this order</legend>
+                <legend className="field-label">Articles to include (newest first)</legend>
                 <div className="max-h-64 overflow-y-auto rounded border border-ink/15 bg-ivory p-2">
                   {articles!.map((a) => (
                     <label key={a.id} className="flex items-start gap-2 rounded px-2 py-1.5 text-sm hover:bg-ink/[0.05]">
@@ -107,6 +97,17 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
                 <div className="flex flex-wrap gap-2 sm:col-span-2">
                   <Submit name="intent" value="draft">Save draft</Submit>
                   <Submit name="intent" value="schedule" className="btn btn-ghost btn-sm">Save and schedule</Submit>
+                  <Submit
+                    name="intent"
+                    value="send"
+                    className="btn btn-ghost btn-sm"
+                    danger
+                    confirm={`Save this digest as it is now and send it to ${count("subscribed")} subscriber${count("subscribed") === 1 ? "" : "s"}? An email cannot be recalled.`}
+                    confirmLabel="Save and send"
+                  >
+                    Save and send now
+                  </Submit>
+                  <p className="basis-full text-xs text-ink/75">“Save and send now” saves what is in this form first, so nothing you typed is left out. Preview the email after saving a draft.</p>
                 </div>
               )}
             </AdminForm>
@@ -114,22 +115,9 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
           {editing && (
             <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-dashed border-ink/25 pt-4">
               <a href={`/admin/digests/preview?id=${editing.id}`} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm">Preview the email</a>
-              {editable && (
-                <AdminForm action={sendDigestNow} hidden={{ id: editing.id }}>
-                  <Submit confirm={`Send this digest to ${count("subscribed")} subscriber(s) now? This cannot be undone.`}>Send now</Submit>
-                </AdminForm>
-              )}
-              {resumable(editing) && (
-                <AdminForm action={sendDigestNow} hidden={{ id: editing.id }}>
-                  <Submit confirm="Resume sending this digest? Only subscribers who have not received it yet are emailed.">Resume sending</Submit>
-                </AdminForm>
-              )}
-              {editing.status === "sending" && !resumable(editing) && (
-                <p className="text-sm text-ink/70">Sending now. If it stops part-way it can be resumed here after 15 minutes, and the daily run picks it up automatically.</p>
-              )}
               {editing.status !== "sending" && (
                 <AdminForm action={deleteDigest} hidden={{ id: editing.id }}>
-                  <Submit className="text-sm font-semibold text-pin underline" confirm="Delete this digest?">Delete</Submit>
+                  <Submit className="text-sm font-semibold text-pin underline" confirm="Delete this digest? This cannot be undone." confirmLabel="Delete">Delete</Submit>
                 </AdminForm>
               )}
               {editing.last_error && <p className="basis-full text-sm text-pin">Last error: {editing.last_error}</p>}
@@ -168,7 +156,7 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
       {subList && (
         <Panel title="Subscribers" aside={<Link href="/admin/digests" className="text-sm font-semibold text-forest underline">Close</Link>}>
           {subList.length === 0 ? (
-            <p className="text-sm text-ink/70">Nobody has subscribed yet. The sign-up form is in the site footer and on Blog &amp; Insights.</p>
+            <p className="text-sm text-ink/70">Nobody is subscribed yet. Members are subscribed when they join, and can opt out from their profile or any digest.</p>
           ) : (
             <ul className="flex flex-col divide-y divide-ink/10 text-sm">
               {subList.map((s) => (
@@ -176,7 +164,7 @@ export default async function DigestsAdmin({ searchParams }: { searchParams: Pro
                   <span>{s.email} <span className="text-xs text-ink/70">· consent {shortDate(s.consent_at)} via {s.consent_source}</span></span>
                   <span className="flex items-center gap-3">
                     <Pill tone={s.status === "subscribed" ? "good" : s.status === "bounced" ? "bad" : "neutral"}>{s.status}</Pill>
-                    <AdminForm action={removeSubscriber} hidden={{ id: s.id }}><Submit className="text-xs font-semibold text-pin underline" confirm="Remove this address completely?">Remove</Submit></AdminForm>
+                    <AdminForm action={removeSubscriber} hidden={{ id: s.id }}><Submit className="text-xs font-semibold text-pin underline" confirm="Remove this address completely? It will not get digests unless it subscribes again." confirmLabel="Remove">Remove</Submit></AdminForm>
                   </span>
                 </li>
               ))}

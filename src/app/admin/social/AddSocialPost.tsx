@@ -5,6 +5,7 @@ import { addSocialPost, deleteSocialPost } from "../actions";
 import { safeUrl } from "@/lib/url";
 import type { SocialPost } from "@/lib/types";
 import { said } from "@/lib/fail";
+import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 const FIELD =
   "w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink placeholder:text-ink/70 transition-colors focus:border-gold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -19,6 +20,8 @@ export default function AddSocialPost({ recent }: { recent: SocialPost[] }) {
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -42,12 +45,20 @@ export default function AddSocialPost({ recent }: { recent: SocialPost[] }) {
     });
   };
 
-  const remove = (id: string) => {
+  const remove = async (id: string) => {
+    const yes = await confirm({
+      title: "Delete this post?",
+      body: "It disappears from the Events page and The Wall. The post on Instagram is not affected.",
+      confirmLabel: "Delete post",
+      tone: "danger",
+    });
+    if (!yes) return;
+    setListError(null);
     startTransition(async () => {
       try {
         await deleteSocialPost(id);
       } catch (err) {
-        setError(said(err) ?? "Could not delete.");
+        setListError(said(err) ?? "Could not delete that post. Try again.");
       }
     });
   };
@@ -105,9 +116,9 @@ export default function AddSocialPost({ recent }: { recent: SocialPost[] }) {
           />
         </label>
 
-        {error && <p className="font-sans text-sm text-oxblood">{error}</p>}
+        {error && <p role="alert" className="font-sans text-sm font-semibold text-pin">{error}</p>}
         {ok && (
-          <p className="font-sans text-sm text-oxblood">Post added ✓</p>
+          <p role="status" className="font-sans text-sm font-semibold text-forest">Post added.</p>
         )}
 
         <button
@@ -123,6 +134,11 @@ export default function AddSocialPost({ recent }: { recent: SocialPost[] }) {
       {recent.length > 0 && (
         <div>
           <h2 className="font-display text-2xl text-ink">Recently added</h2>
+          {listError && (
+            <p role="alert" className="mt-2 text-sm font-semibold text-pin">
+              {listError}
+            </p>
+          )}
           <ul className="mt-5 flex flex-col gap-3">
             {recent.map((p) => {
               const permalinkHref = safeUrl(p.permalink);
@@ -170,6 +186,7 @@ export default function AddSocialPost({ recent }: { recent: SocialPost[] }) {
           </ul>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

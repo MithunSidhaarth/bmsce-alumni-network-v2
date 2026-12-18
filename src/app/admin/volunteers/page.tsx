@@ -1,15 +1,15 @@
 import { longDate } from "@/lib/format";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/staff";
 
 export const metadata: Metadata = {
-  title: "Admin · Volunteers: BMSCE Alumni Network",
+  title: "Volunteers · Admin",
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminVolunteersPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdminPage("/admin/volunteers");
   const { data } = await supabase
     .from("volunteer_signups")
     .select("id, name, email, batch, city, message, created_at")

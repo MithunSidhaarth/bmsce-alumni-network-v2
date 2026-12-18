@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import GalleryAdmin from "./GalleryAdmin";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/staff";
 import type { GalleryPhoto } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Admin · Gallery: BMSCE Alumni Network",
+  title: "Gallery · Admin",
 };
 
 export const dynamic = "force-dynamic";
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 const RECENT_LIMIT = 60;
 
 export default async function AdminGalleryPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdminPage("/admin/gallery");
 
   const { data: existing } = await supabase
     .from("gallery_photos")
