@@ -68,6 +68,9 @@ export default async function ProfilePage() {
   const needsProof =
     profile.verification_status !== "verified" &&
     !(user.email ?? "").toLowerCase().endsWith("@bmsce.ac.in");
+  // LinkedIn linked (signed in with it, or linked later): one of the two ways
+  // to do the verification step.
+  const linkedinLinked = (user.identities ?? []).some((i) => i.provider === "linkedin_oidc");
 
   return (
     <>
@@ -101,10 +104,12 @@ export default async function ProfilePage() {
                 <h2 id="proof-h" className="mt-2 font-display text-2xl leading-tight text-ink">
                   Show us you&rsquo;re from BMSCE.
                 </h2>
-                <p className="mt-1.5 max-w-xl text-sm text-ink/70">
-                  One document is enough: your college ID card, a fee receipt or a transcript. An admin checks it against
-                  your name, year and branch, then approves you.
+                <p className="mt-1.5 max-w-xl text-sm text-ink/80">
+                  {linkedinLinked
+                    ? "Your LinkedIn is linked, so an admin can approve you. A document as well is optional."
+                    : "Link your LinkedIn, or upload one document: your college ID or alumni card, a degree certificate or a marks card. An admin checks it, then approves you."}
                 </p>
+                {!linkedinLinked && <VerifyLinkedIn next="/profile" />}
                 <div className="mt-6">
                   <ProofUploader userId={user.id} compact />
                 </div>
@@ -172,8 +177,10 @@ export default async function ProfilePage() {
               <div className="mt-6">
                 <LinkedInBadge />
               </div>
-            ) : (
-              <VerifyLinkedIn />
+            ) : linkedinLinked ? (
+              <p className="mt-6 font-sans text-sm text-ink/80">LinkedIn account linked.</p>
+            ) : needsProof ? null : (
+              <VerifyLinkedIn next="/profile" />
             )}
 
             {eduList.length > 0 && (
