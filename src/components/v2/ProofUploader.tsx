@@ -22,13 +22,13 @@ export const PROOF_KIND_LABEL: Record<ProofKind, string> = {
 };
 
 const KINDS: { value: ProofKind; label: string; hint: string }[] = [
-  { value: "id_card", label: "ID card", hint: "Front side, name visible" },
+  { value: "id_card", label: "ID card", hint: "College or alumni card, name visible" },
   { value: "fee_receipt", label: "Fee receipt", hint: "Any semester" },
   { value: "transcript", label: "Transcript", hint: "Or a marks card" },
   {
     value: "other",
     label: "Something else",
-    hint: "Degree certificate, letter",
+    hint: "Degree certificate, a letter",
   },
 ];
 
@@ -107,6 +107,7 @@ export default function ProofUploader({
   const [error, setError] = useState<string | null>(null);
   const [over, setOver] = useState(false);
   const input = useRef<HTMLInputElement | null>(null);
+  const camera = useRef<HTMLInputElement | null>(null);
 
   const doneCount = items.filter((i) => i.state === "done").length;
   useEffect(() => {
@@ -286,7 +287,7 @@ export default function ProofUploader({
                   className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-all duration-200 ${
                     kind === k.value
                       ? "scale-100 border-blue bg-blue text-white"
-                      : "scale-90 border-ink/25 text-transparent"
+                      : "scale-90 border-ink/50 text-transparent"
                   }`}
                 >
                   <Icon name="check" className="h-3 w-3" />
@@ -359,6 +360,34 @@ export default function ProofUploader({
         />
       </div>
 
+      {/* Phones: open the camera straight away. The drop zone above still
+          offers the photo library and files (PDFs included). */}
+      {!full && (
+        <div className="-mt-2 flex sm:hidden">
+          <button
+            type="button"
+            onClick={() => camera.current?.click()}
+            className="btn btn-ghost w-full justify-center"
+          >
+            <Icon name="image" className="h-4 w-4" /> Take a photo of it
+          </button>
+          <input
+            ref={camera}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            aria-hidden="true"
+            tabIndex={-1}
+            onChange={(e) => {
+              const fs = Array.from(e.target.files ?? []);
+              e.target.value = "";
+              if (fs.length) add(fs);
+            }}
+          />
+        </div>
+      )}
+
       {/* Files */}
       {loading ? (
         <p className="flex items-center gap-2 text-sm text-ink/70">
@@ -403,7 +432,7 @@ export default function ProofUploader({
                   {it.state === "done" ? (
                     <>
                       <span
-                        className={`hidden items-center gap-1 rounded-full bg-forest/5 px-2.5 py-1 text-[0.6875rem] font-semibold text-forest sm:inline-flex ${
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full bg-forest/5 px-2.5 py-1 text-[0.6875rem] font-semibold text-forest ${
                           it.fresh
                             ? "motion-ok:animate-[chip-in_0.45s_var(--ease-pop)_both]"
                             : ""

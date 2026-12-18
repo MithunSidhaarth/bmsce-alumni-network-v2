@@ -116,6 +116,12 @@ export default async function AdminEventsPage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         <Link
+                          href={`/admin/events/${ev.id}/attendance`}
+                          className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood"
+                        >
+                          Attendance
+                        </Link>
+                        <Link
                           href={`/admin/events/${ev.id}/edit`}
                           className="rounded-sm border border-gold/50 px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/75 transition-colors hover:border-oxblood hover:text-oxblood"
                         >

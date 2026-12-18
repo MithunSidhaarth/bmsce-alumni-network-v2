@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { onboardingPath } from "@/lib/onboarding";
 import Icon from "@/components/v2/Icon";
 import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
@@ -81,7 +82,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
     // With email confirmation on, there is no session until the link is
     // opened. (If confirmation were ever switched off, carry on straight in.)
     if (data.session) {
-      window.location.href = `/onboarding?as=${userType}`;
+      window.location.href = onboardingPath(userType, next);
       return;
     }
     setSent(to);

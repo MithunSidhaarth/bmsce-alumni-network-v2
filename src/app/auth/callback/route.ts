@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
+import { onboardingPath } from "@/lib/onboarding";
+import { verificationGate, VERIFY_PATH } from "@/lib/verification";
 
 // Hosts allowed to appear in the post-login redirect base, checked against
 // the parsed X-Forwarded-Host header with any port stripped — never a
@@ -87,11 +89,22 @@ export async function GET(request: Request) {
         if (profile?.banned_at) return NextResponse.redirect(`${base}/banned`);
 
         const dest = profile?.onboarded
-          ? next
-          : `/onboarding${signupAs ? `?as=${signupAs}` : ""}`;
+          ? (await verificationGate(supabase, user, next)) ?? next
+          : onboardingPath(signupAs, next);
         return NextResponse.redirect(`${base}${dest}`);
       }
     }
+  }
+
+  // Linking LinkedIn from the verification step failed or was cancelled
+  // (e.g. that LinkedIn account already belongs to another member): go back
+  // to the step and say why, instead of the sign-in page.
+  const oauthError = searchParams.get("error_description") ?? searchParams.get("error");
+  if (oauthError && next.startsWith(VERIFY_PATH)) {
+    const sep = next.includes("?") ? "&" : "?";
+    return NextResponse.redirect(
+      `${base}${next}${sep}linkedin_error=${encodeURIComponent(oauthError.slice(0, 200))}`
+    );
   }
 
   return NextResponse.redirect(`${base}/login?error=auth`);

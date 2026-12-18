@@ -7,6 +7,8 @@ import ProfileWizard, { type Prefill } from "./ProfileWizard";
 import { createClient } from "@/lib/supabase/server";
 import { COUNTRIES } from "@/lib/constants";
 import type { Profile } from "@/lib/types";
+import { safeNextPath } from "@/lib/nav";
+import { getVerificationState, verifyPath } from "@/lib/verification";
 
 export const metadata: Metadata = {
   title: "Your profile: BMSCE Alumni Network",
@@ -15,9 +17,13 @@ export const metadata: Metadata = {
 export default async function OnboardingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ as?: string }>;
+  searchParams: Promise<{ as?: string; next?: string }>;
 }) {
-  const { as } = await searchParams;
+  const { as, next: nextParam } = await searchParams;
+  // Where the member was going before onboarding (e.g. an event's check-in).
+  // Re-validated here and kept through every step of the wizard.
+  const safe = safeNextPath(nextParam);
+  const next = safe.startsWith("/onboarding") ? "/" : safe;
   // Strict whitelist — this travels through a server-controlled redirect
   // (the /auth/callback route), not client storage, but re-validate anyway
   // since it's still attacker-visible/editable query string input.
@@ -28,7 +34,7 @@ export default async function OnboardingPage({
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login");
+  if (!user) redirect(next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login");
 
   const { data: profile } = await supabase
     .from("profiles")
@@ -36,8 +42,15 @@ export default async function OnboardingPage({
     .eq("id", user.id)
     .single<Profile>();
 
-  // Finished profiles go home; skipped ones can come back and finish.
-  if (profile?.onboarded && profile.profile_completed_at) redirect("/");
+  // The verification step (LinkedIn or a document) comes right after the
+  // profile, for anyone not verified yet. See src/lib/verification.ts.
+  const verification = await getVerificationState(supabase, user);
+
+  // Finished profiles go on (through the verification step if it is still
+  // required); skipped ones can come back and finish.
+  if (profile?.onboarded && profile.profile_completed_at) {
+    redirect(!verification.done && verification.required ? verifyPath(next) : next);
+  }
 
   const { data: contact } = await supabase
     .from("member_contacts")
@@ -58,6 +71,8 @@ export default async function OnboardingPage({
               initialPersonalEmail={(contact?.personal_email as string) ?? ""}
               prefill={prefillFrom(user)}
               requestedUserType={requestedType}
+              next={next}
+              verifyNext={!verification.done}
             />
           </div>
         </section>

@@ -2,6 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { onboardingPath } from "@/lib/onboarding";
+import { verificationGate } from "@/lib/verification";
 import Icon from "@/components/v2/Icon";
 import { useTypingPlaceholder } from "@/components/v2/Typewriter";
 
@@ -90,7 +92,9 @@ export default function EmailSignIn({ userType, next }: { userType: "alumni" | "
         if (error) throw error;
         const { data: profile } = await supabase.from("profiles").select("onboarded").eq("id", data.user.id).single();
         // Full navigation so the server picks up the new session cookie.
-        window.location.href = profile?.onboarded ? next : `/onboarding?as=${userType}`;
+        window.location.href = profile?.onboarded
+          ? (await verificationGate(supabase, data.user, next)) ?? next
+          : onboardingPath(userType, next);
         return;
       }
       if (view === "link") await sendLink(to);

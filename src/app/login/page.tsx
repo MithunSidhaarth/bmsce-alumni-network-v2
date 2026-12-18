@@ -9,6 +9,8 @@ import NetworkPulse from "@/components/v2/NetworkPulse";
 import { Typewriter } from "@/components/v2/Typewriter";
 import { createClient } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/nav";
+import { onboardingPath } from "@/lib/onboarding";
+import { verificationGate } from "@/lib/verification";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/login" },
@@ -39,7 +41,11 @@ export default async function LoginPage({ searchParams }: Props) {
       .select("onboarded")
       .eq("id", user.id)
       .single();
-    redirect(profile?.onboarded ? next : "/onboarding");
+    redirect(
+      profile?.onboarded
+        ? (await verificationGate(supabase, user, next)) ?? next
+        : onboardingPath(null, next)
+    );
   }
 
   return (

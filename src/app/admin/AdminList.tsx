@@ -80,6 +80,85 @@ function ProofStrip({ docs, collegeEmail }: { docs: ProofDoc[]; collegeEmail: bo
   );
 }
 
+/** From admin_verification_methods (0053). */
+export type VerifyMethod = {
+  method: "linkedin" | "document" | null;
+  submitted_at: string | null;
+  linkedin_linked: boolean;
+  linkedin_name: string | null;
+  linkedin_email: string | null;
+  linkedin_picture: string | null;
+};
+
+// The verification step: LinkedIn linked (with what LinkedIn shared, to
+// compare against the profile) or a document (shown in the proof strip).
+// LinkedIn's sign-in has no profile URL, so the link to check is the one the
+// member typed, plus a LinkedIn search for the name LinkedIn gave us.
+function VerifyMethodBlock({ v, profileName, linkedinUrl }: { v?: VerifyMethod; profileName: string | null; linkedinUrl: string | null }) {
+  if (!v || (!v.linkedin_linked && v.method !== "document")) {
+    return (
+      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-cloud px-2.5 py-1 font-sans text-xs font-semibold text-ink">
+        Verification step not done yet
+      </p>
+    );
+  }
+  const search = v.linkedin_name
+    ? `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent(`${v.linkedin_name} BMS College of Engineering`)}`
+    : null;
+  const nameDiffers =
+    v.linkedin_name && profileName && v.linkedin_name.trim().toLowerCase() !== profileName.trim().toLowerCase();
+  return (
+    <div className="mt-3 flex flex-col gap-2">
+      {v.linkedin_linked && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-sans text-xs font-semibold text-white"
+            style={{ background: "#0A66C2" }}
+          >
+            <span aria-hidden="true" className="font-bold">in</span> LinkedIn linked
+          </span>
+          {v.linkedin_name && (
+            <span className="font-sans text-xs text-ink/80">
+              as <span className="font-semibold text-ink">{v.linkedin_name}</span>
+              {v.linkedin_email ? ` · ${v.linkedin_email}` : ""}
+            </span>
+          )}
+          {nameDiffers && (
+            <span className="rounded-full bg-pin px-2 py-0.5 font-sans text-xs font-semibold text-white">Name differs from profile</span>
+          )}
+          {linkedinUrl ? (
+            <a
+              href={linkedinUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans text-xs font-semibold text-ink underline underline-offset-2"
+            >
+              Open their LinkedIn
+            </a>
+          ) : search ? (
+            <a
+              href={search}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-sans text-xs font-semibold text-ink underline underline-offset-2"
+            >
+              Find them on LinkedIn
+            </a>
+          ) : null}
+        </div>
+      )}
+      {v.method === "document" && !v.linkedin_linked && (
+        <span
+          className="inline-flex w-fit items-center gap-1.5 rounded-full px-2.5 py-1 font-sans text-xs font-semibold text-white"
+          style={{ background: "#212529" }}
+        >
+          Document sent{v.submitted_at ? ` ${new Date(v.submitted_at).toLocaleDateString("en-GB", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" })}` : ""}
+        </span>
+      )}
+    </div>
+  );
+}
+
 const METHOD_LABEL: Record<string, string> = { google: "Google", linkedin_oidc: "LinkedIn", email: "Email sign-up" };
 
 // How the member signed up. Email sign-ups have no provider vouching for the
@@ -113,12 +192,15 @@ export default function AdminList({
   contacts,
   methods = {},
   proofs = {},
+  verifyMethods,
   tab,
 }: {
   members: Profile[];
   contacts: Record<string, Contact>;
   methods?: Record<string, Method>;
   proofs?: Record<string, ProofDoc[]>;
+  /** Undefined before migration 0053, so nothing is shown. */
+  verifyMethods?: Record<string, VerifyMethod>;
   tab: Tab;
 }) {
   if (members.length === 0) {
@@ -144,6 +226,7 @@ export default function AdminList({
           contact={contacts[m.id]}
           method={methods[m.id]}
           proofs={proofs[m.id] ?? []}
+          verify={verifyMethods ? verifyMethods[m.id] ?? null : undefined}
           tab={tab}
         />
       ))}
@@ -156,12 +239,15 @@ function MemberCard({
   contact,
   method,
   proofs,
+  verify,
   tab,
 }: {
   member: Profile;
   contact?: Contact;
   method?: Method;
   proofs: ProofDoc[];
+  /** null: no row; undefined: not loaded (before 0053). */
+  verify?: VerifyMethod | null;
   tab: Tab;
 }) {
   const [pending, startTransition] = useTransition();
@@ -248,6 +334,13 @@ function MemberCard({
               >
                 <Icon name="link" className="h-3.5 w-3.5" /> Check LinkedIn for BMSCE
               </a>
+            )}
+            {tab !== "verified" && verify !== undefined && (
+              <VerifyMethodBlock
+                v={verify ?? undefined}
+                profileName={member.full_name}
+                linkedinUrl={linkedinHref}
+              />
             )}
             {tab !== "verified" && (
               <ProofStrip

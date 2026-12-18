@@ -125,6 +125,26 @@ export async function setBlogEnabled(enabled: boolean) {
   revalidatePath("/", "layout");
 }
 
+/**
+ * Require the verification step (LinkedIn or a document) during onboarding.
+ * Turn it off on a busy day, e.g. at the Alumni Day gate: members can then
+ * put it off and are reminded on their home page. Admin only.
+ */
+export async function setVerificationStepRequired(required: boolean) {
+  const supabase = await requireAdmin();
+  const { error } = await supabase
+    .from("site_settings")
+    .update({ verification_step_required: required, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error) throw fail(error.message);
+  await logAdminAction(
+    supabase,
+    "verification_step.toggle",
+    required ? "required" : "optional"
+  );
+  revalidatePath("/", "layout");
+}
+
 // --- Social posts ---------------------------------------------------------
 
 export async function addSocialPost(input: {
