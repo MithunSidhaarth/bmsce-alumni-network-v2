@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const result = await runInstagramSync(serverClient(), { trigger: "schedule", secret });
     return NextResponse.json(result, { status: result.status === "failed" ? 502 : 200 });
   } catch (e) {
-    return NextResponse.json({ status: "failed", error: e instanceof Error ? e.message : "Unknown error" }, { status: 500 });
+    console.error("[cron/instagram]", e);
+    return NextResponse.json({ status: "failed", error: "failed" }, { status: 500 });
   }
 }

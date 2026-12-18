@@ -1,4 +1,4 @@
--- 0050: resumable email digests (+ event reminder reset).
+-- 0057 (was 0050 in PR #31): resumable email digests (+ event reminder reset).
 --
 -- Before: digest_claim flipped a digest to 'sending' and deliveries were only
 -- written by digest_finish at the very end. If the function was killed part

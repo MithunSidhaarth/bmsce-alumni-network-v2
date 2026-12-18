@@ -37,6 +37,7 @@ export async function GET(request: Request) {
     const adminAlerts = await dispatchAdminAlerts({ force: true });
     return NextResponse.json({ processed: outcomes.length, outcomes, push, messageEmails, adminAlerts });
   } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : "Unknown error", outcomes }, { status: 500 });
+    console.error("[cron/digests]", e);
+    return NextResponse.json({ error: "failed", outcomes }, { status: 500 });
   }
 }

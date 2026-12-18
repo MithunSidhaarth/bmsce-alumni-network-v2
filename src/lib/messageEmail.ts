@@ -56,7 +56,7 @@ export function renderMessageEmail(m: Claimed) {
   const unsubscribe = `${base}/unsubscribe/messages?token=${m.unsubscribe_token}`;
   const more = m.unread > 1 ? `${m.unread} new messages` : "a new message";
   const sender = cleanName(m.sender_name);
-  const subject = `${sender} sent you a message`;
+  const subject = `New message from ${sender} on the BMSCE Alumni Network`;
   const initial = esc((sender[0] ?? "A").toUpperCase());
   const photo = safeAvatar(m.sender_photo);
   const avatar = photo
@@ -92,7 +92,8 @@ export function renderMessageEmail(m: Claimed) {
       <a href="${open}" style="display:inline-block;padding:13px 24px;background:#016ed2;color:#ffffff;font:bold 15px/1 Helvetica,Arial,sans-serif;text-decoration:none;border-radius:999px;">Reply</a>
     </td></tr>
     <tr><td style="padding:20px 32px 26px;border-top:1px solid #dadde2;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:#50555b;">
-      Messages are private between the two of you. We email at most once every few hours per conversation, and not once you have read it.<br>
+      The message above was written by a member, not by the BMSCE Alumni Network team. We will never ask for your password or for payment by email.<br><br>
+      You're getting this because you're a member of the BMSCE Alumni Network and someone sent you a message. Messages are private between the two of you. We email at most once every few hours per conversation, and not once you have read it.<br>
       <a href="${unsubscribe}" style="color:#016ed2;">Stop emailing me about new messages</a>
     </td></tr>
   </table>
@@ -106,6 +107,8 @@ export function renderMessageEmail(m: Claimed) {
     "",
     `Reply: ${open}`,
     "",
+    "The message above was written by a member, not by the BMSCE Alumni Network team. We will never ask for your password or for payment by email.",
+    "You're getting this because you're a member of the BMSCE Alumni Network and someone sent you a message.",
     `Stop these emails: ${unsubscribe}`,
   ].join("\n");
 

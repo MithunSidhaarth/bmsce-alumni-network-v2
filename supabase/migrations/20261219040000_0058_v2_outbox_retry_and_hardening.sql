@@ -1,4 +1,6 @@
--- 0051: message-email and push outboxes that don't lose mail.
+-- 0058 (was 0051 in PR #32): message-email and push outboxes that don't lose mail,
+-- plus server hardening: photo_url only from our storage, and a job poster
+-- may change only the status of an application.
 --
 -- Before:
 --   * message_email_claim deleted every row it looked at, including ones it
@@ -299,3 +301,104 @@ revoke all on function public.push_requeue(text, jsonb) from public;
 -- Called by the app server with the anon key plus the server secret.
 grant execute on function public.push_claim(text, integer) to anon, authenticated;
 grant execute on function public.push_requeue(text, jsonb) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------
+-- photo_url: only a picture in this project's own avatars bucket, in the
+-- member's own folder (security-3 M5). It is drawn into CSS url("…") for
+-- every viewer, so any other host lets a member track who looks at them.
+--
+-- Writes made without a member session (handle_new_user copying the Google
+-- or LinkedIn picture at sign-up, admin SQL) are left alone. A member write
+-- that is not allowed is dropped to null rather than failing the whole save,
+-- so onboarding never breaks on it; the member just has no picture.
+-- ---------------------------------------------------------------------------
+
+-- The public storage origin. 0052's event_photo_add reads the same key.
+-- Never overwrites a value that is already set.
+insert into private.app_config (key, value)
+values ('storage_public_base', 'https://skijunsfrspxmhdbrbva.supabase.co')
+on conflict (key) do nothing;
+
+create or replace function private.photo_url_ok(p_url text, p_owner uuid)
+returns boolean language plpgsql stable security definer set search_path = public
+as $$
+declare
+  base text;
+begin
+  if p_url is null then return true; end if;
+  if p_url ~ '["''()\\[:space:]<>]' or length(p_url) > 600 then return false; end if;
+  select rtrim(c.value, '/') into base from private.app_config c where c.key = 'storage_public_base';
+  if base is null or base !~ '^https://[a-z0-9.-]+$' then
+    -- Not configured: any Supabase project origin, but still only the
+    -- avatars bucket and the owner's folder.
+    return p_url ~ ('^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/avatars/' || p_owner::text || '/[^/]+$');
+  end if;
+  return left(p_url, length(base || '/storage/v1/object/public/avatars/' || p_owner::text || '/'))
+           = base || '/storage/v1/object/public/avatars/' || p_owner::text || '/'
+     and p_url !~ '\.\.'
+     and position('/' in substr(p_url, length(base || '/storage/v1/object/public/avatars/' || p_owner::text || '/') + 1)) = 0;
+end;
+$$;
+revoke all on function private.photo_url_ok(text, uuid) from public, anon, authenticated;
+
+create or replace function public.profiles_photo_url_guard()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if new.photo_url is null then return new; end if;
+  if tg_op = 'UPDATE' and new.photo_url is not distinct from old.photo_url then return new; end if;
+  if auth.uid() is null then return new; end if;
+  if not private.photo_url_ok(new.photo_url, new.id) then
+    new.photo_url := null;
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.profiles_photo_url_guard() from public, anon, authenticated;
+
+drop trigger if exists profiles_photo_url_guard on public.profiles;
+create trigger profiles_photo_url_guard
+  before insert or update of photo_url on public.profiles
+  for each row execute function public.profiles_photo_url_guard();
+
+-- One-off clean-up of values no sign-up or upload could have produced:
+-- anything that is not our storage, a Google picture or a LinkedIn picture.
+-- (Google and LinkedIn pictures from sign-up stay.)
+update public.profiles p
+   set photo_url = null
+ where p.photo_url is not null
+   and not (
+        p.photo_url ~ '^https://[a-z0-9]+\.supabase\.co/storage/v1/object/public/avatars/[^"''()\\[:space:]<>]+$'
+     or p.photo_url ~ '^https://lh[0-9]\.googleusercontent\.com/[^"''()\\[:space:]<>]+$'
+     or p.photo_url ~ '^https://media\.licdn\.com/[^"''()\\[:space:]<>]+$');
+
+-- ---------------------------------------------------------------------------
+-- job_applications: the poster may change only `status` (security-3 M4).
+-- The 0002 update policy let a poster rewrite any column, e.g. point
+-- applicant_id at someone else (their profile then became readable through
+-- shares_application_with) or resume_url at another member's résumé.
+-- Column privileges close that whatever the policy says. Applicants have no
+-- update policy and keep none.
+-- ---------------------------------------------------------------------------
+revoke update on public.job_applications from public, anon, authenticated;
+grant update (status) on public.job_applications to authenticated;
+
+-- Same rule as a trigger, so a future blanket grant cannot reopen it:
+-- only status may change, and only to one of the four states.
+create or replace function public.job_applications_update_guard()
+returns trigger language plpgsql security definer set search_path = public
+as $$
+begin
+  if auth.uid() is null then return new; end if;  -- server / SQL editor
+  if (to_jsonb(new) - 'status') is distinct from (to_jsonb(old) - 'status') then
+    raise exception 'Only the status of an application can be changed.';
+  end if;
+  return new;
+end;
+$$;
+revoke all on function public.job_applications_update_guard() from public, anon, authenticated;
+
+drop trigger if exists job_applications_update_guard on public.job_applications;
+create trigger job_applications_update_guard
+  before update on public.job_applications
+  for each row execute function public.job_applications_update_guard();

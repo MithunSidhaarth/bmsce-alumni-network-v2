@@ -9,7 +9,7 @@ import { serverClient, serverSecret } from "@/lib/server/cron";
 
 type Claimed = {
   endpoint: string; p256dh: string; auth_key: string; title: string; body: string | null; link: string | null;
-  /** Added in migration 0051; absent before it. */
+  /** Added in migration 0058 (0051 in PR #32); absent before it. */
   user_id?: string; attempts?: number;
 };
 
@@ -22,17 +22,36 @@ function vapid() {
   webpush.setVapidDetails(/^(https:|mailto:)/.test(subject) ? subject : "https://bmsce-alumni-network-v2.vercel.app", process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!, process.env.VAPID_PRIVATE_KEY!);
 }
 
+// Real web-push services only. The endpoint is chosen by the browser, but a
+// member can store any https URL through push_subscribe, and the server would
+// then POST to it (blind SSRF, with our VAPID signature). Anything else is
+// treated as gone, so it is pruned.
+const PUSH_HOST =
+  /^(?:fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com)$/;
+
+export function isPushEndpoint(endpoint: string): boolean {
+  try {
+    const u = new URL(endpoint);
+    return u.protocol === "https:" && !u.port && !u.username && !u.password && PUSH_HOST.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Send one message to one device. Returns "gone" when the device no longer exists. */
 export async function sendPush(
   device: { endpoint: string; p256dh: string; auth_key: string },
   message: { title: string; body?: string | null; link?: string | null }
 ): Promise<"sent" | "gone" | "failed"> {
+  if (!isPushEndpoint(device.endpoint)) return "gone";
   vapid();
   try {
     await webpush.sendNotification(
       { endpoint: device.endpoint, keys: { p256dh: device.p256dh, auth: device.auth_key } },
       JSON.stringify({ title: message.title, body: message.body ?? "", link: message.link ?? "/notifications" }),
-      { TTL: 3600, urgency: "normal" }
+      // timeout: a push service that never answers must not hold the whole
+      // batch (and every message behind it) until the function times out.
+      { TTL: 3600, urgency: "normal", timeout: 8000 }
     );
     return "sent";
   } catch (e) {
