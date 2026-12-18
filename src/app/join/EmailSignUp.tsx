@@ -154,7 +154,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
     <form onSubmit={submit} noValidate className="ob-step-next flex flex-col gap-3 rounded-box border border-ink/10 bg-paper p-5 shadow-[var(--shadow-sheet)]">
       <div className="flex items-center justify-between">
         <p className="font-display text-lg leading-tight">Sign up with email</p>
-        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink">
+        <button type="button" onClick={() => setOpen(false)} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink">
           <Icon name="x" className="h-4 w-4" />
         </button>
       </div>
@@ -172,7 +172,7 @@ export default function EmailSignUp({ userType, next }: { userType: "alumni" | "
           <label htmlFor="su-pw" className="field-label">Password</label>
           <div className="relative">
             <input id="su-pw" type={show ? "text" : "password"} autoComplete="new-password" value={pw} aria-invalid={error?.field === "pw"} onChange={(e) => { setPw(e.target.value); setError(null); }} className="field ob-field pr-12" />
-            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink">
+            <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} aria-pressed={show} className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink">
               <Icon name="eye" className={`h-4 w-4 transition-opacity ${show ? "opacity-100" : "opacity-60"}`} />
             </button>
           </div>

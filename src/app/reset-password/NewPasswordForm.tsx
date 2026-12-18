@@ -91,7 +91,7 @@ export default function NewPasswordForm() {
             onClick={() => setShow((s) => !s)}
             aria-label={show ? "Hide passwords" : "Show passwords"}
             aria-pressed={show}
-            className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/50 transition-colors hover:bg-ink/5 hover:text-ink"
+            className="absolute z-10 right-1.5 top-1/2 grid h-9 w-9 -translate-y-1/2 place-items-center rounded-full text-ink/70 transition-colors hover:bg-ink/5 hover:text-ink"
           >
             <Icon name="eye" className={`h-4 w-4 transition-opacity ${show ? "opacity-100" : "opacity-60"}`} />
           </button>

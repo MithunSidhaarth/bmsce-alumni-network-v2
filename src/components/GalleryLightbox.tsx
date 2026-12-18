@@ -23,6 +23,7 @@ export default function GalleryLightbox({
 }) {
   const [loaded, setLoaded] = useState(false);
   const touchStartX = useRef<number | null>(null);
+  const dialog = useRef<HTMLDialogElement>(null);
   const photo = photos[index];
 
   const canPrev = index > 0;
@@ -65,22 +66,39 @@ export default function GalleryLightbox({
     }
   }, [index, photos.length, onNeedMore]);
 
-  // Keyboard nav + lock page scroll while open.
+  // Open as a native modal dialog: the browser traps focus inside it, makes
+  // the rest of the page inert, and Escape fires "cancel" (handled below).
+  // Focus goes back to the photo that opened it when it closes.
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-      if (e.key === "ArrowLeft") goPrev();
-      if (e.key === "ArrowRight") goNext();
-    };
-    document.addEventListener("keydown", onKeyDown);
+    const d = dialog.current;
+    if (!d) return;
+    const opener = document.activeElement as HTMLElement | null;
+    if (!d.open) d.showModal();
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKeyDown);
+      if (d.open) d.close();
       document.body.style.overflow = prevOverflow;
+      opener?.focus?.();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [index, photos.length]);
+  }, []);
+
+  // Arrow keys step through the photos. Read the latest index through a ref
+  // so the listener never sees a stale one.
+  const nav = useRef({ goPrev, goNext });
+  useEffect(() => {
+    nav.current = { goPrev, goNext };
+  });
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "ArrowLeft") nav.current.goPrev();
+      if (e.key === "ArrowRight") nav.current.goNext();
+    };
+    d.addEventListener("keydown", onKeyDown);
+    return () => d.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const onTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     touchStartX.current = e.touches[0]?.clientX ?? null;
@@ -97,14 +115,16 @@ export default function GalleryLightbox({
   if (!photo) return null;
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
       aria-label="Photo viewer"
-      className="fixed inset-0 z-[100] flex flex-col bg-ink/95 backdrop-blur-sm"
-      onTouchStart={onTouchStart}
-      onTouchEnd={onTouchEnd}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      className="fixed inset-0 m-0 h-dvh max-h-none w-screen max-w-none border-0 bg-brand-ink/95 p-0 text-ivory backdrop-blur-sm backdrop:bg-transparent"
     >
+      <div className="flex h-full flex-col" onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <div className="flex items-center justify-between px-5 py-4">
         <span className="font-sans text-xs font-medium uppercase tracking-[0.2em] text-ivory/70">
           {index + 1} / {photos.length}
@@ -112,6 +132,7 @@ export default function GalleryLightbox({
         <button
           type="button"
           onClick={onClose}
+          autoFocus
           aria-label="Close"
           className="flex h-9 w-9 items-center justify-center rounded-full text-ivory/80 transition-colors hover:bg-ivory/10 hover:text-ivory"
         >
@@ -161,11 +182,12 @@ export default function GalleryLightbox({
       </div>
 
       {photo.caption && (
-        <p className="px-6 pb-6 text-center font-sans text-sm text-ivory/70">
+        <p className="px-6 pb-6 text-center font-sans text-sm text-ivory/80">
           {photo.caption}
         </p>
       )}
-    </div>
+      </div>
+    </dialog>
   );
 }
 
@@ -183,7 +205,7 @@ function NavButton({
       type="button"
       onClick={onClick}
       aria-label={label}
-      className={`absolute top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full bg-ink/40 p-2.5 text-ivory/90 backdrop-blur-sm transition-colors hover:bg-ink/60 hover:text-ivory md:flex ${
+      className={`absolute top-1/2 hidden -translate-y-1/2 items-center justify-center rounded-full bg-brand-ink/60 p-2.5 text-ivory/90 backdrop-blur-sm transition-colors hover:bg-brand-ink/80 hover:text-ivory md:flex ${
         side === "left" ? "left-2" : "right-2"
       }`}
     >

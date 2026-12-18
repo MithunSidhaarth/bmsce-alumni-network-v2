@@ -126,7 +126,7 @@ export default function NotableAlumni({ heading = "h2" }: { heading?: "h1" | "h2
                 {!person.members && passedAwayLine(person.passedAway) && (
                   <span className="label-mono mt-1 block text-ink/70">{passedAwayLine(person.passedAway)}</span>
                 )}
-                {person.photoCredit && <span className="mt-2 block text-xs text-ink/50">{person.photoCredit}</span>}
+                {person.photoCredit && <span className="mt-2 block text-xs text-ink/70">{person.photoCredit}</span>}
               </figcaption>
             </figure>
           </li>

@@ -159,11 +159,19 @@ export default function Thread({
     if (el && typing && stickToBottom.current) el.scrollTop = el.scrollHeight;
   }, [typing]);
 
+  // The newest messages, read by the reconnect handler below. A ref, so the
+  // handler (registered once per thread) never works from a stale list and
+  // re-fetches messages that already arrived.
+  const latest = useRef(messages);
+  useEffect(() => {
+    latest.current = messages;
+  }, [messages]);
+
   // Offline awareness, and a catch-up fetch when the connection returns.
   useEffect(() => {
     const sync = async () => {
       setOnline(true);
-      const last = messages.filter((m) => !m.state).at(-1)?.id ?? 0;
+      const last = latest.current.filter((m) => !m.state).at(-1)?.id ?? 0;
       const { data } = await createClient()
         .from("dm_messages")
         .select("id, sender_id, body, created_at, read_at")
@@ -180,7 +188,6 @@ export default function Thread({
       window.removeEventListener("online", sync);
       window.removeEventListener("offline", off);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId, add]);
 
   useLayoutEffect(() => {
@@ -396,7 +403,7 @@ export default function Thread({
                       type="button"
                       aria-label={`Report this message from ${other.full_name ?? "this member"}`}
                       title="Report this message to the admins"
-                      className="shrink-0 rounded p-1 text-ink/50 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
+                      className="shrink-0 rounded p-1 text-ink/70 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
                       onClick={async () => {
                         const reason = window.prompt(
                           "Report this message to the admins. Tell them what is wrong. They will see this message and the few around it, nothing else in your chat."

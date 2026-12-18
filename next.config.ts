@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { NextConfig } from "next";
 
 // Content-Security-Policy is set per-request in src/middleware.ts instead of
@@ -25,18 +26,45 @@ const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
 ];
 
-// Share cards and the ID card image read fonts, the crest and archive
-// photographs from disk when they are drawn, so those files are bundled with
-// the routes that draw them.
-const CARD_FILES = ["./src/assets/og/*", "./public/bmsce-crest.png", "./public/brand/logo.png"];
+// Share cards and the ID card image read fonts, the logo or crest, and
+// archive photographs from disk when they are drawn, so exactly those files
+// are bundled with the routes that draw them (src/lib/og.tsx).
+const FONTS = "./src/assets/og/*.ttf";
+// ogCard(): fonts and the logo.
+const CARD_FILES = [FONTS, "./public/brand/logo.png"];
+
+// The site-wide card (src/app/opengraph-image.tsx) draws one archive photo:
+// the newest square one. Work out which, the same way, so only that file is
+// bundled rather than the whole 9 MB archive. Falls back to every archive JPEG
+// if the data cannot be read.
+function siteCardPhoto(): string[] {
+  try {
+    type Shot = { short_code: string; image_url: string | null; posted_at: string | null };
+    const archive = JSON.parse(readFileSync("./src/data/instagram-archive.json", "utf8")) as Shot[];
+    const sizes = JSON.parse(readFileSync("./src/data/instagram-sizes.json", "utf8")) as Record<string, number[]>;
+    const blankSrc = readFileSync("./src/data/instagram-blank.ts", "utf8");
+    const blank = new Set(Array.from(blankSrc.matchAll(/"([\w-]+)"/g), (m) => m[1]));
+    const cover = archive
+      .filter((p) => p.image_url && p.posted_at && sizes[p.short_code] && !blank.has(p.short_code))
+      .filter((p) => Math.abs(sizes[p.short_code][0] / sizes[p.short_code][1] - 1) < 0.02)
+      .sort((a, b) => (a.posted_at! < b.posted_at! ? 1 : -1))[0];
+    if (cover?.image_url && /^\/instagram\/[\w-]+\.jpg$/.test(cover.image_url)) return [`./public${cover.image_url}`];
+  } catch {
+    // fall through
+  }
+  return ["./public/instagram/*.jpg"];
+}
 
 const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
-    "/opengraph-image": [...CARD_FILES, "./public/instagram/*"],
-    "/noticeboard/card/[id]": [...CARD_FILES, "./public/instagram/*"],
+    "/opengraph-image": [...CARD_FILES, ...siteCardPhoto()],
+    // Any item on The Wall can be an archive photo: the JPEGs only, not the
+    // WebP copies in public/instagram/w/.
+    "/noticeboard/card/[id]": [...CARD_FILES, "./public/instagram/*.jpg"],
     "/blog/[slug]/opengraph-image": CARD_FILES,
     "/events/[id]/opengraph-image": CARD_FILES,
-    "/profile/card": CARD_FILES,
+    // The ID card: fonts and the crest, no logo.
+    "/profile/card": [FONTS, "./public/bmsce-crest.png"],
   },
   // Don't advertise the framework in the `X-Powered-By` response header —
   // minor info-disclosure that makes framework-specific CVEs easier to
