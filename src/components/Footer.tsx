@@ -55,7 +55,7 @@ export default function Footer() {
   if (inApp) {
     return (
       <footer className="border-t border-ink/10 px-5 py-6 md:px-8">
-        <p className="label-mono flex flex-wrap items-center gap-x-4 gap-y-2 text-ink/70">
+        <p className="label-mono flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-center text-ink/70">
           <span>&copy; {new Date().getFullYear()} BMSCE Alumni Network</span>
           <span>Made with ❤️ from Basavanagudi</span>
           <Link href="/about" className="hover:text-ink">About</Link>
