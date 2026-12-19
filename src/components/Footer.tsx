@@ -57,6 +57,7 @@ export default function Footer() {
       <footer className="border-t border-ink/10 px-5 py-6 md:px-8">
         <p className="label-mono flex flex-wrap items-center gap-x-4 gap-y-2 text-ink/70">
           <span>&copy; {new Date().getFullYear()} BMSCE Alumni Network</span>
+          <span>Made with ❤️ from Basavanagudi</span>
           <Link href="/about" className="hover:text-ink">About</Link>
           <Link href="/faqs" className="hover:text-ink">FAQs</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
@@ -95,7 +96,6 @@ export default function Footer() {
       <div className="relative mx-auto max-w-7xl px-5 pb-20 pt-14 md:px-10 md:pt-20">
         <div className="grid gap-12 lg:grid-cols-[1.1fr_1fr]">
           <div>
-            <p className="label-mono text-lime">Est. 1946 · Basavanagudi, Bengaluru</p>
             <p className="mt-5 max-w-[14ch] font-display text-[clamp(2.4rem,6vw,4.25rem)] font-extrabold leading-[0.92] tracking-tight">
               Once BMSCE. <span className="serif-accent text-lime">Always</span> BMSCE.
             </p>
@@ -122,7 +122,10 @@ export default function Footer() {
         </div>
 
         <div className="mt-16 flex flex-col gap-4 border-t border-ivory/15 pt-7 text-sm text-ivory/70 sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; {new Date().getFullYear()} BMSCE Alumni Network. All rights reserved.</p>
+          <div className="space-y-1.5">
+            <p>&copy; {new Date().getFullYear()} BMSCE Alumni Network. All rights reserved.</p>
+            <p className="text-ivory/60">Made with ❤️ from Basavanagudi.</p>
+          </div>
           <div className="flex flex-wrap items-center gap-x-5">
             {SOCIALS.map((s) => (
               <a key={s.label} href={s.href} target="_blank" rel="noreferrer" className="foot-link">

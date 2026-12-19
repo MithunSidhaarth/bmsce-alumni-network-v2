@@ -8,9 +8,10 @@ import { motionOK } from "@/lib/motion";
 import Icon from "../Icon";
 import AlumCard from "./AlumCard";
 
-// Everyone in the data file is shown. Alumni without a portrait get a
-// monogram print instead.
-const people = notableAlumni;
+// Only alumni with a real portrait AND a year to show (graduation year, or a
+// passing year for those who have died) are listed. Entries missing either a
+// photo or a year are left out rather than shown as a bare placeholder.
+const people = notableAlumni.filter((a) => a.photo && (a.batch || a.passedAway));
 
 // The width of one card plus the gap after it.
 function stepOf(el: HTMLElement | null): number {
