@@ -191,7 +191,7 @@ export default async function HomeFeed({
   const cards = (board.data as NoticeCard[] | null) ?? [];
 
   return (
-    <div className="mx-auto grid max-w-[1180px] gap-8 px-4 pb-16 pt-6 md:px-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
+    <div className="mx-auto grid max-w-[1180px] grid-cols-[minmax(0,1fr)] gap-8 px-4 pb-16 pt-6 md:px-8 lg:grid-cols-[minmax(0,1fr)_19.5rem]">
       <div className="min-w-0">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -344,7 +344,7 @@ export default async function HomeFeed({
       </div>
 
       {/* ---- Context column ---- */}
-      <aside className="flex flex-col gap-8 lg:sticky lg:top-[calc(var(--topbar)+1.5rem)] lg:max-h-[calc(100vh-var(--topbar)-3rem)] lg:overflow-y-auto lg:pb-4 no-scrollbar">
+      <aside className="flex min-w-0 flex-col gap-8 lg:sticky lg:top-[calc(var(--topbar)+1.5rem)] lg:max-h-[calc(100vh-var(--topbar)-3rem)] lg:overflow-y-auto lg:pb-4 no-scrollbar">
         {nextStep && (
           <section aria-labelledby="side-profile" className="sheet px-5 pb-5 pt-4">
             <h2 id="side-profile" className="label-mono flex items-center justify-between text-ink/70">
