@@ -101,26 +101,18 @@ const NIGHT_BAR = "#212529";
 
 export async function generateViewport(): Promise<Viewport> {
   const theme = (await cookies()).get("theme")?.value;
+  // Light is the default everywhere; night only when the visitor has chosen it.
   return {
-    themeColor:
-      theme === "night"
-        ? NIGHT_BAR
-        : theme === "day"
-          ? DAY_BAR
-          : [
-              { media: "(prefers-color-scheme: light)", color: DAY_BAR },
-              { media: "(prefers-color-scheme: dark)", color: NIGHT_BAR },
-            ],
+    themeColor: theme === "night" ? NIGHT_BAR : DAY_BAR,
     width: "device-width",
     initialScale: 1,
   };
 }
 
-// Runs before the first paint. With no saved choice, a device set to dark
-// gets the night theme straight away (and keeps following the device), so
-// nothing flashes white first. A saved choice is already on <html> from the
-// server and is left alone.
-const THEME_SCRIPT = `(function(){try{if(/(?:^|; )theme=(day|night)/.test(document.cookie))return;var m=window.matchMedia("(prefers-color-scheme: dark)");var d=document.documentElement;var set=function(){if(/(?:^|; )theme=(day|night)/.test(document.cookie))return;if(m.matches)d.dataset.theme="night";else delete d.dataset.theme;};set();m.addEventListener("change",set);}catch(e){}})();`;
+// Runs before the first paint. Light is the default: the night theme applies
+// only when the visitor has explicitly chosen it (theme=night cookie, set by
+// the footer toggle). The device's dark setting is no longer followed.
+const THEME_SCRIPT = `(function(){try{var d=document.documentElement;if(/(?:^|; )theme=night/.test(document.cookie))d.dataset.theme="night";else delete d.dataset.theme;}catch(e){}})();`;
 
 export default async function RootLayout({
   children,
