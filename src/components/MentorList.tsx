@@ -162,7 +162,7 @@ function MentorCardView({
               This is you
             </p>
           ) : status ? (
-            <p className="font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-accent">
+            <p className="font-sans text-sm font-medium text-accent">
               {status === "pending"
                 ? "Request sent · pending"
                 : status === "accepted"
@@ -172,7 +172,7 @@ function MentorCardView({
           ) : viewer.state === "anon" ? (
             <Link
               href="/login"
-              className="inline-flex items-center justify-center rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+              className="btn btn-sm"
             >
               Sign in to request
             </Link>
@@ -193,14 +193,14 @@ function MentorCardView({
                   type="button"
                   onClick={submit}
                   disabled={busy}
-                  className="rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
+                  className="btn btn-sm disabled:opacity-60"
                 >
                   {busy ? "Sending…" : "Send request"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-sm border border-gold/50 px-4 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ink/70 hover:text-oxblood"
+                  className="rounded-sm border border-gold/50 px-4 py-2.5 font-sans text-sm font-medium text-ink/70 hover:text-oxblood"
                 >
                   Cancel
                 </button>
@@ -210,7 +210,7 @@ function MentorCardView({
             <button
               type="button"
               onClick={() => setOpen(true)}
-              className="inline-flex items-center justify-center rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+              className="btn btn-sm"
             >
               Request mentorship
             </button>

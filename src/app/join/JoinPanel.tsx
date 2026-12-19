@@ -8,6 +8,7 @@ import EmailSignUp from "./EmailSignUp";
 import SpotlightCard from "@/components/SpotlightCard";
 import Icon from "@/components/v2/Icon";
 import { Typewriter } from "@/components/v2/Typewriter";
+import CheckinBanner from "../login/CheckinBanner";
 
 const AUDIENCES = [
   {
@@ -29,10 +30,13 @@ export default function JoinPanel({
   initialStudent,
   next,
   error,
+  checkinFor = null,
 }: {
   initialStudent: boolean;
   next: string;
   error: boolean;
+  /** The event's title when joining from its check-in QR code. */
+  checkinFor?: string | null;
 }) {
   const [audience, setAudience] = useState<"alumni" | "student">(
     initialStudent ? "student" : "alumni"
@@ -40,16 +44,21 @@ export default function JoinPanel({
 
   const pick = (a: "alumni" | "student") => {
     setAudience(a);
-    window.history.replaceState(
-      null,
-      "",
-      a === "student" ? "/join?as=student" : "/join"
-    );
+    // Keep `next` (e.g. a QR check-in) so a reload or a shared link still
+    // lands there after joining.
+    const params = new URLSearchParams();
+    if (a === "student") params.set("as", "student");
+    if (next !== "/") params.set("next", next);
+    const q = params.toString();
+    window.history.replaceState(null, "", q ? `/join?${q}` : "/join");
   };
+
+  const loginHref = next !== "/" ? `/login?next=${encodeURIComponent(next)}` : "/login";
 
   return (
     <>
-      <div className="hidden lg:block">
+      {checkinFor && <CheckinBanner title={checkinFor} mode="join" otherHref={loginHref} />}
+      <div className={checkinFor ? "hidden" : "hidden lg:block"}>
         <Eyebrow>New here</Eyebrow>
         <h1 className="mt-5 font-display text-[clamp(2.5rem,6vw,3.75rem)] leading-[0.98] tracking-tight text-ink">
           Join the

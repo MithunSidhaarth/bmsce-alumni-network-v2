@@ -3,7 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
-import Eyebrow from "@/components/Eyebrow";
 import { getCareersEnabled } from "@/lib/settings";
 
 export const metadata: Metadata = {
@@ -24,25 +23,23 @@ export default async function CareersUnavailablePage() {
   return (
     <>
       <Nav />
-      <main>
-        <section id="top">
-          <div className="mx-auto max-w-2xl px-6 py-32 text-center md:px-10">
-            <Eyebrow align="center">Careers</Eyebrow>
-            <h1 className="slash mt-6 font-display text-[clamp(2rem,6vw,3.5rem)] leading-[1.05] tracking-tight text-ink">
-              Not available right now.
-            </h1>
-            <p className="mx-auto mt-5 max-w-md font-sans text-base leading-relaxed text-ink/70">
-              The careers and referrals section is being reworked and
-              isn&rsquo;t open at the moment. Check back soon.
-            </p>
-            <Link
-              href="/"
-              className="mt-10 inline-flex items-center justify-center rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
-            >
-              Back home
-            </Link>
-          </div>
-        </section>
+      <main className="mx-auto max-w-2xl px-5 py-24 text-center md:px-10">
+        <p className="label-mono text-tangerine">Careers</p>
+        <h1 className="mt-4 font-display text-[clamp(2rem,6vw,3.5rem)] leading-[1.05] tracking-tight text-ink">
+          Careers is paused for now.
+        </h1>
+        <p className="mx-auto mt-5 max-w-md font-sans text-base leading-relaxed text-ink/75">
+          The jobs, internships and mentorship boards are being reworked and are not open at the moment. Alumni who
+          want to offer internships or mentoring can already say so on the Give Back page.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-3">
+          <Link href="/give-back" className="btn">
+            Offer internships or mentoring
+          </Link>
+          <Link href="/" className="btn btn-ghost">
+            Back home
+          </Link>
+        </div>
       </main>
       <Footer />
     </>

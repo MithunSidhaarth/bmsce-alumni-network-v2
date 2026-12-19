@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Me } from "@/lib/me";
-import { listPosts, myReactions, type PostQuery } from "@/lib/posts";
+import { blockedIds, listPosts, myReactions, resolvedMap, type PostQuery } from "@/lib/posts";
+import { alumniLine } from "@/lib/alumniLine";
 import { pic } from "@/lib/pic";
 import { getBlogEnabled } from "@/lib/settings";
 import type { NoticeCard, PostKind } from "@/lib/types";
@@ -13,7 +14,9 @@ import PostCard from "./PostCard";
 import EmptyState from "./EmptyState";
 import EventStub from "./EventStub";
 import LiveFeedPin from "./LiveFeedPin";
+import StarterPrompts from "./StarterPrompts";
 import TransitionLink from "./vt/TransitionLink";
+import { profileRows } from "@/lib/profileRows";
 
 const FILTERS: { key: string; label: string }[] = [
   { key: "all", label: "Everything" },
@@ -76,15 +79,16 @@ export default async function HomeFeed({
 
   const now = new Date().toISOString();
   const blogEnabled = await getBlogEnabled();
-  const [posts, pinned, events, articles, board, activity, people, mine] = await Promise.all([
+  const [posts, pinnedRaw, events, articles, board, activity, people, mine, blocked] = await Promise.all([
     verified && !skipFeed ? listPosts(supabase, query) : Promise.resolve([]),
     verified
       ? supabase
           .from("posts")
-          .select("id, title, body, kind, created_at, chapter:chapters(name)")
+          .select("id, title, body, kind, created_at, author_id, chapter_id, chapter:chapters(name)")
           .eq("is_pinned", true)
+          .is("chapter_id", null) // a chapter's pins stay in the chapter
           .order("pinned_at", { ascending: false })
-          .limit(3)
+          .limit(12)
       : Promise.resolve({ data: [] }),
     supabase
       .from("events")
@@ -108,12 +112,20 @@ export default async function HomeFeed({
       .order("created_at", { ascending: false })
       .limit(4),
     verified ? supabase.rpc("people_you_may_know", { p_limit: 4 }) : Promise.resolve({ data: [] }),
-    supabase
-      .from("profiles")
-      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date")
+    profileRows(supabase)
       .eq("id", me.id)
+      .select("photo_url, bio, job_title, company, current_city, skills, usn, passing_out_date, graduation_year")
       .maybeSingle(),
+    blockedIds(supabase, me.id),
   ]);
+  // The pinned strip: network-wide pins, plus pins in the member's own
+  // chapters (a city lead's pin is for that city, not for everyone).
+  const myChapterIds = new Set(myChapters.map((c) => c.id));
+  const pinned = {
+    data: ((pinnedRaw.data ?? []) as { id: string; title: string | null; body: string; kind: string; created_at: string; author_id: string | null; chapter_id: string | null; chapter: { name: string } | { name: string }[] | null }[])
+      .filter((p) => (!p.chapter_id || myChapterIds.has(p.chapter_id)) && !(p.author_id && blocked.has(p.author_id)))
+      .slice(0, 3),
+  };
 
   // What is still missing from the member's own profile, most useful first.
   const profile = mine.data;
@@ -146,8 +158,28 @@ export default async function HomeFeed({
   }[]);
 
   const hasMore = posts.length > limit;
-  const visible = posts.slice(0, limit);
-  const reactions = await myReactions(supabase, me.id, visible.map((p) => p.id));
+  // Posts by members you have blocked are left out.
+  const visible = posts.slice(0, limit).filter((p) => !(p.author_id && blocked.has(p.author_id)));
+  const [reactions, resolved] = await Promise.all([
+    myReactions(supabase, me.id, visible.map((p) => p.id)),
+    resolvedMap(supabase, visible),
+  ]);
+  // An empty feed suggests people from the member's own batch.
+  const myYear = (profile?.graduation_year as number | null | undefined) ?? null;
+  const batchmates =
+    verified && visible.length === 0 && filter === "all" && myYear
+      ? ((
+          await supabase
+            .from("profiles")
+            .select("id, full_name, photo_url, user_type, graduation_year, branch")
+            .eq("graduation_year", myYear)
+            .eq("verification_status", "verified")
+            .is("suspended_at", null)
+            .neq("id", me.id)
+            .order("full_name")
+            .limit(6)
+        ).data ?? []).filter((p) => !blocked.has(p.id as string))
+      : [];
   const viewer = { id: me.id, isAdmin, leadOf: myChapters.filter((c) => c.role === "lead").map((c) => c.id) };
   const kinds: PostKind[] = ["post", "memory", "achievement", "discussion", "ask", "offer", ...(isAdmin ? (["announcement"] as PostKind[]) : [])];
   const first = (me.full_name ?? "").trim().split(/\s+/)[0];
@@ -230,28 +262,59 @@ export default async function HomeFeed({
               {visible.map((p, i) => (
                 // Each post settles onto the page a beat after the one above.
                 <div key={p.id} className="motion-ok:animate-[var(--animate-rise)]" style={{ animationDelay: `${Math.min(i, 8) * 70}ms` }}>
-                  <PostCard post={p} viewer={viewer} myReaction={reactions[p.id] ?? null} />
+                  <PostCard post={p} viewer={viewer} myReaction={reactions[p.id] ?? null} resolvedAt={resolved[p.id] ?? null} />
                 </div>
               ))}
             </div>
 
-            {visible.length === 0 && offset === 0 &&
+            {visible.length === 0 &&
               (skipFeed ? (
                 <EmptyState
                   title="You have not joined a chapter yet"
                   body="Chapters are the city and region communities of the Network. Join one and its posts show up here."
                   action={{ href: "/chapters", label: "Find your chapter" }}
                 />
+              ) : offset > 0 ? (
+                <EmptyState
+                  title="That's everything"
+                  body="There are no older posts to show."
+                  action={{ href: filter === "all" ? "/" : `/?show=${filter}`, label: "Back to the newest" }}
+                />
               ) : (
                 <EmptyState
-                  title={filter === "all" ? "The feed is a blank page" : "Nothing here yet"}
+                  title={filter === "all" ? "The feed is a blank page" : filter === "chapters" ? "Your chapters are quiet" : "Nothing here yet"}
                   body={
                     filter === "all"
-                      ? "Nobody has posted yet, which makes this the best moment to say hello. Share a memory, a milestone or a question."
+                      ? "Nobody has posted yet, which makes this the best moment to say hello. Pick one to start:"
+                      : filter === "chapters"
+                      ? "Nobody has posted in your chapters yet. Start something."
                       : "No posts of this kind so far. Yours could be the first."
                   }
-                />
+                >
+                  {filter === "all" && <StarterPrompts />}
+                </EmptyState>
               ))}
+
+            {batchmates.length > 0 && (
+              <section aria-labelledby="batch-title" className="mt-8">
+                <h2 id="batch-title" className="font-display text-xl">
+                  People from your batch
+                </h2>
+                <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {batchmates.map((b) => (
+                    <li key={b.id as string}>
+                      <Link href={`/directory/${b.id}`} className="sheet flex items-center gap-3 px-4 py-3 hover:border-ink/40">
+                        <Avatar name={b.full_name as string | null} src={b.photo_url as string | null} size={40} />
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold">{(b.full_name as string | null) ?? "Member"}</span>
+                          <span className="block truncate text-sm text-ink/75">{alumniLine(b as { user_type: string; graduation_year: number | null; branch: string | null })}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {(hasMore || offset > 0) && (
               <div className="mt-8 flex flex-wrap items-center justify-center gap-2">
@@ -332,7 +395,7 @@ export default async function HomeFeed({
                     <Avatar name={s.full_name} src={s.photo_url} size={40} />
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold group-hover:underline">{s.full_name}</span>
-                      <span className="block truncate text-xs text-ink/70">{s.reasons.join(" · ")}</span>
+                      <span className="block truncate text-sm text-ink/75">{s.reasons.join(" · ")}</span>
                     </span>
                   </Link>
                 </li>
@@ -437,7 +500,7 @@ export default async function HomeFeed({
                   <Link href={`/blog/${a.slug}`} className="group block py-3">
                     <p className="label-mono text-tangerine">{a.category}</p>
                     <p className="mt-1 font-serif text-[1.05rem] leading-snug group-hover:underline">{a.title}</p>
-                    <p className="mt-1 text-xs text-ink/70">{a.reading_minutes} min read</p>
+                    <p className="mt-1 text-sm text-ink/75">{a.reading_minutes} min read</p>
                   </Link>
                 </li>
               ))}

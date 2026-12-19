@@ -1,27 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient } from "@/lib/supabase/server";
+import { actionAdmin } from "@/lib/me";
+import { logAdminAction } from "@/lib/audit";
 import { safeUrl } from "@/lib/url";
 import { fail } from "@/lib/fail";
 
 const CATEGORIES = ["Campus news", "Alumni initiative"];
-
-// RLS also enforces admin-only writes; this fails fast with a clear error.
-async function requireAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw fail("Not authenticated");
-  const { data: me } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-  if (me?.role !== "admin") throw fail("Not authorised");
-  return { supabase, user };
-}
 
 export async function addUpdate(input: {
   title: string;
@@ -31,7 +16,7 @@ export async function addUpdate(input: {
   linkUrl: string;
   publishedAt: string;
 }) {
-  const { supabase, user } = await requireAdmin();
+  const { supabase, user } = await actionAdmin();
   const title = input.title.trim();
   if (!title) throw fail("Title is required.");
   if (!CATEGORIES.includes(input.category)) throw fail("Bad category.");
@@ -39,7 +24,7 @@ export async function addUpdate(input: {
   const link = input.linkUrl.trim();
   if (image && !safeUrl(image)) throw fail("Photo must be an http(s) URL.");
   if (link && !safeUrl(link)) throw fail("Link must be an http(s) URL.");
-  const { error } = await supabase.from("campus_updates").insert({
+  const { data: created, error } = await supabase.from("campus_updates").insert({
     title,
     body: input.body.trim() || null,
     category: input.category,
@@ -49,14 +34,17 @@ export async function addUpdate(input: {
       ? new Date(input.publishedAt).toISOString()
       : new Date().toISOString(),
     created_by: user.id,
-  });
+  }).select("id").single();
   if (error) throw fail(error.message);
+  await logAdminAction(supabase, "happening.create", (created?.id as string | undefined) ?? null);
   revalidatePath("/", "layout");
 }
 
 export async function deleteUpdate(id: string) {
-  const { supabase } = await requireAdmin();
-  const { error } = await supabase.from("campus_updates").delete().eq("id", id);
+  const { supabase } = await actionAdmin();
+  const { data, error } = await supabase.from("campus_updates").delete().eq("id", id).select("id");
   if (error) throw fail(error.message);
+  if (!data?.length) throw fail("That update was not deleted. It may already be gone; reload the page.");
+  await logAdminAction(supabase, "happening.delete", id);
   revalidatePath("/", "layout");
 }

@@ -42,7 +42,7 @@ const DEGREE_CHOICES: { value: string; label: string }[] = [
 
 // Short labels on the pills; the stored value is the full department name the
 // rest of the site (ID card, directory filters) already uses.
-const BRANCH_CHOICES: { value: string; label: string }[] = [
+export const BRANCH_CHOICES: { value: string; label: string }[] = [
   { value: "Civil", label: "Civil" },
   { value: "Mechanical", label: "Mechanical" },
   { value: "Electrical & Electronics", label: "EEE" },
@@ -125,9 +125,20 @@ export default function ProfileWizard({
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
 
+  // A profile that was already saved once (onboarded, e.g. "skip for now")
+  // keeps its membership type: it only moves on the passing-out date or by
+  // an admin, and the database rejects a change.
+  const typeLocked = Boolean(initial?.onboarded);
   const [userType, setUserType] = useState<UserType>(
-    isCollegeEmail ? "student" : initial?.user_type ?? requestedUserType ?? "alumni"
+    typeLocked && initial ? initial.user_type : isCollegeEmail ? "student" : initial?.user_type ?? requestedUserType ?? "alumni"
   );
+  // After verification, values already on the ID card are fixed; empty ones
+  // can still be filled in. Locked values are never re-sent.
+  const identityLocked = Boolean(initial?.onboarded) && initial?.verification_status === "verified" && initial?.role !== "admin";
+  const lockedYear = identityLocked && initial?.graduation_year != null;
+  const lockedDegree = identityLocked && Boolean(initial?.degree);
+  const lockedBranch = identityLocked && Boolean(initial?.branch);
+  const lockedPassingOut = Boolean(initial?.onboarded) && Boolean(initial?.passing_out_date) && initial?.role !== "admin";
   const [gradYear, setGradYear] = useState(initial?.graduation_year ? String(initial.graduation_year) : "");
   const [degree, setDegree] = useState(initial?.degree ?? "");
   const knownBranch = BRANCH_CHOICES.some((b) => b.value === initial?.branch);
@@ -198,7 +209,7 @@ export default function ProfileWizard({
     }
     if (key === "bmsce") {
       const y = Number(gradYear);
-      if (!gradYear) e.gradYear = "Pick your year.";
+      if (!gradYear) e.gradYear = "Type your year, for example 1998.";
       else if (y < 1946 || y > thisYear + 6) e.gradYear = "Pick a year between 1946 and " + (thisYear + 6) + ".";
       if (!degree) e.degree = "Pick your degree.";
       if (!branch) e.branch = "Pick your branch.";
@@ -282,14 +293,16 @@ export default function ProfileWizard({
       const li = normalizeLinkedInUrl(linkedin);
       const { error } = await supabase.from("profiles").upsert(
         {
+          // Never add role, verification_status, lifecycle_* or
+          // linkedin_verified here: the insert guard forces them.
           id: userId,
-          user_type: userType,
+          ...(typeLocked ? {} : { user_type: userType }),
           full_name: fullName.trim(),
           photo_url: photo,
-          graduation_year: Number(gradYear),
-          degree,
-          branch: branch === "Other" ? branchOther.trim() : branch,
-          ...(isStudent && passingOut && passingOut !== (initial?.passing_out_date ?? "") ? { passing_out_date: passingOut } : {}),
+          ...(lockedYear ? {} : { graduation_year: Number(gradYear) }),
+          ...(lockedDegree ? {} : { degree }),
+          ...(lockedBranch ? {} : { branch: branch === "Other" ? branchOther.trim() : branch }),
+          ...(isStudent && !lockedPassingOut && passingOut && passingOut !== (initial?.passing_out_date ?? "") ? { passing_out_date: passingOut } : {}),
           current_city: city.trim(),
           country,
           state: stateField.trim() || null,
@@ -324,12 +337,12 @@ export default function ProfileWizard({
       const { error } = await supabase.from("profiles").upsert(
         {
           id: userId,
-          user_type: userType,
+          ...(typeLocked ? {} : { user_type: userType }),
           full_name: fullName.trim() || prefill.name || null,
           photo_url: photoUrl || null,
-          ...(gradYear ? { graduation_year: Number(gradYear) } : {}),
-          ...(degree ? { degree } : {}),
-          ...(branch && (branch !== "Other" || branchOther.trim()) ? { branch: branch === "Other" ? branchOther.trim() : branch } : {}),
+          ...(gradYear && !lockedYear ? { graduation_year: Number(gradYear) } : {}),
+          ...(degree && !lockedDegree ? { degree } : {}),
+          ...(branch && !lockedBranch && (branch !== "Other" || branchOther.trim()) ? { branch: branch === "Other" ? branchOther.trim() : branch } : {}),
           ...(city.trim() ? { current_city: city.trim(), country } : {}),
           ...(li.ok && li.url ? { linkedin_url: li.url } : {}),
           onboarded: true,
@@ -430,7 +443,7 @@ export default function ProfileWizard({
               {saving === "skip" ? "Skipping…" : "Skip for now"}
             </button>
           </div>
-          <p className="mt-3 text-xs text-ink/75">Skip and you can finish it any time from your home page.</p>
+          <p className="mt-3 text-sm text-ink/75">Skip and you can finish it any time from your home page.</p>
           {destination !== "/" && (
             <p className="mt-2 text-xs font-semibold text-ink/70">
               Finish or skip, and we&rsquo;ll take you straight back to where you were going.
@@ -519,10 +532,10 @@ export default function ProfileWizard({
                     </button>
                     <div>
                       <p className="text-sm font-semibold">{shownPhoto ? "Looking sharp." : "Add a photo"}</p>
-                      <p className="mt-0.5 text-xs text-ink/75">
+                      <p className="mt-0.5 text-sm text-ink/75">
                         {photoFile ? photoFile.name : shownPhoto && fromProvider ? `From your ${fromProvider} account. Tap to change.` : "JPEG, PNG or WebP, up to 5 MB."}
                       </p>
-                      {errors.photo && <p className="mt-1 text-xs text-pin">{errors.photo}</p>}
+                      {errors.photo && <p className="mt-1 text-sm text-pin">{errors.photo}</p>}
                     </div>
                     <input
                       ref={fileInput}
@@ -583,7 +596,7 @@ export default function ProfileWizard({
 
               {s.key === "bmsce" && (
                 <>
-                  {!isCollegeEmail && (
+                  {!isCollegeEmail && !typeLocked && (
                     <fieldset>
                       <legend className="field-label">I am</legend>
                       <div className="grid gap-3 sm:grid-cols-2">
@@ -609,19 +622,24 @@ export default function ProfileWizard({
                       </div>
                     </fieldset>
                   )}
-                  <Field id="ob-year" label={isStudent ? "Year you will graduate" : "Year of graduation"} required error={errors.gradYear}>
-                    <select
+                  <Field id="ob-year" label={isStudent ? "Year you will graduate" : "Year of graduation"} required error={errors.gradYear} hint="Four digits, for example 1998.">
+                    {/* Typed, not scrolled: a list starting at next decade's
+                        year made older alumni scroll past fifty entries. */}
+                    <input
                       id="ob-year"
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]{4}"
+                      maxLength={4}
+                      autoComplete="off"
+                      placeholder={isStudent ? `e.g. ${thisYear + 2}` : "e.g. 1998"}
                       className="field ob-field sm:max-w-[14rem]"
                       value={gradYear}
+                      disabled={lockedYear}
                       aria-invalid={Boolean(errors.gradYear)}
-                      onChange={(e) => { setGradYear(e.target.value); clear("gradYear"); }}
-                    >
-                      <option value="">Choose a year</option>
-                      {Array.from({ length: thisYear + 6 - 1946 + 1 }, (_, i) => thisYear + 6 - i).map((y) => (
-                        <option key={y} value={y}>{y}</option>
-                      ))}
-                    </select>
+                      aria-describedby="ob-year-hint"
+                      onChange={(e) => { setGradYear(e.target.value.replace(/\D/g, "").slice(0, 4)); clear("gradYear"); }}
+                    />
                   </Field>
                   <Choices
                     legend="Degree"
@@ -630,7 +648,7 @@ export default function ProfileWizard({
                     options={DEGREE_CHOICES}
                     value={degree}
                     error={errors.degree}
-                    onChange={(v) => { setDegree(v); clear("degree"); }}
+                    onChange={(v) => { if (lockedDegree) return; setDegree(v); clear("degree"); }}
                   />
                   <div>
                     <Choices
@@ -640,13 +658,14 @@ export default function ProfileWizard({
                       options={BRANCH_CHOICES}
                       value={branch}
                       error={errors.branch}
-                      onChange={(v) => { setBranch(v); clear("branch"); }}
+                      onChange={(v) => { if (lockedBranch) return; setBranch(v); clear("branch"); }}
                     />
                     <Reveal open={branch === "Other"}>
                       <input
                         aria-label="Your branch"
                         className="field ob-field mt-3 sm:max-w-sm"
                         value={branchOther}
+                        disabled={lockedBranch}
                         onChange={(e) => { setBranchOther(e.target.value.slice(0, 80)); clear("branch"); }}
                         placeholder="Your branch"
                         tabIndex={branch === "Other" ? 0 : -1}
@@ -660,6 +679,7 @@ export default function ProfileWizard({
                         type="date"
                         className="field ob-field sm:max-w-[14rem]"
                         value={passingOut}
+                        disabled={lockedPassingOut}
                         aria-invalid={Boolean(errors.passingOut)}
                         tabIndex={isStudent ? 0 : -1}
                         onChange={(e) => { setPassingOut(e.target.value); clear("passingOut"); }}
@@ -767,7 +787,7 @@ export default function ProfileWizard({
                         onChange={(e) => { setHeardOther(e.target.value); clear("heardOther"); }}
                         placeholder="Please specify"
                       />
-                      {errors.heardOther && <p className="mt-1.5 text-xs text-pin">{errors.heardOther}</p>}
+                      {errors.heardOther && <p className="mt-1.5 text-sm text-pin">{errors.heardOther}</p>}
                     </Reveal>
                   </div>
                 </>
@@ -797,7 +817,7 @@ export default function ProfileWizard({
                       label="LinkedIn"
                     />
                   </Row>
-                  <p className="py-4 text-xs leading-relaxed text-ink/75">
+                  <p className="py-4 text-sm leading-relaxed text-ink/75">
                     Your email addresses are never shown. Your name, photo, year and branch are always visible to verified members.
                   </p>
                 </div>
@@ -867,7 +887,8 @@ function Field({ id, label, required, hint, error, tag, children }: { id: string
       </label>
       {children}
       <p
-        className={`mt-1.5 text-xs transition-colors duration-200 ${error ? "text-pin" : "text-ink/75"}`}
+        id={`${id}-hint`}
+        className={`mt-1.5 text-sm transition-colors duration-200 ${error ? "text-pin" : "text-ink/75"}`}
         role={error ? "alert" : undefined}
       >
         {error ?? hint ?? ""}
@@ -947,7 +968,7 @@ function Choices({
           </label>
         ))}
       </div>
-      {error && <p role="alert" className="mt-1.5 text-xs text-pin">{error}</p>}
+      {error && <p role="alert" className="mt-1.5 text-sm text-pin">{error}</p>}
     </fieldset>
   );
 }

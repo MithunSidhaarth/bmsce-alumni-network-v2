@@ -445,7 +445,7 @@ export default function Wall({
   return (
     <div className="board min-h-[calc(100dvh-var(--topbar))] px-4 pb-24 pt-8 md:px-8 md:pt-12">
       <header className="mx-auto max-w-[1400px]">
-        <p className="label-mono text-ivory/75">BMSCE Alumni Network · the noticeboard</p>
+        <p className="label-mono text-ivory/80">Photos &amp; notices from the BMSCE Alumni Network</p>
         <h1 className="mt-3 flex flex-wrap items-end gap-x-[0.22em] font-display text-[clamp(4rem,17vw,13rem)] font-extrabold leading-[0.78] tracking-[-0.06em] text-ivory" aria-label="The Wall">
           {["The", "Wall"].map((word, w) => (
             <span key={word} className="flex" aria-hidden="true">
@@ -590,8 +590,13 @@ export default function Wall({
               </div>
             ))}
           </PanZoom>
-          <p className="mx-auto mt-3 max-w-[1400px] text-xs text-ivory/75">
-            Drag to move around the board. Pinch, hold Ctrl and scroll, or use the buttons to zoom.
+          <p className="mx-auto mt-3 max-w-[1400px] text-sm text-ivory/80">
+            Drag to move around the board. Pinch, hold Ctrl and scroll, or use the buttons to zoom. To see every card
+            without dragging,{" "}
+            <button type="button" onClick={() => setMode("list")} className="font-semibold underline underline-offset-4">
+              switch to the list
+            </button>
+            .
           </p>
         </>
       ) : (

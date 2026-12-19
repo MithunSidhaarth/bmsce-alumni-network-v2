@@ -16,6 +16,8 @@ const ROUTES = [
   "/gallery",
   "/faqs",
   "/press",
+  "/give-back",
+  "/leadership",
   "/login",
   "/join",
   "/privacy",

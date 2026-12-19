@@ -5,16 +5,18 @@ import Footer from "@/components/Footer";
 import LinkedInBadge from "@/components/LinkedInBadge";
 import ReportButton from "@/components/ReportButton";
 import ShareButton from "@/components/ShareButton";
-import EmptyState from "@/components/v2/EmptyState";
 import IdCard from "@/components/v2/IdCard";
 import Icon from "@/components/v2/Icon";
 import PostCard from "@/components/v2/PostCard";
+import EmptyState from "@/components/v2/EmptyState";
 import { deptLine, idLines, classOf } from "@/lib/dept";
 import { requireMember } from "@/lib/me";
 import { listPosts, myReactions } from "@/lib/posts";
+import { rateLimit } from "@/lib/rateLimit";
 import { getCareersEnabled } from "@/lib/settings";
 import { safeUrl } from "@/lib/url";
 import type { EducationEntry, Privacy, Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Member profile: BMSCE Alumni Network",
@@ -25,48 +27,84 @@ export const dynamic = "force-dynamic";
 type Shown = Pick<
   Profile,
   | "id" | "full_name" | "photo_url" | "user_type" | "job_title" | "company" | "graduation_year" | "branch"
-  | "current_city" | "country" | "industry" | "linkedin_url" | "linkedin_verified" | "bio" | "is_mentor"
+  | "current_city" | "country" | "industry" | "linkedin_verified" | "bio" | "is_mentor"
   | "mentor_bio" | "skills" | "interests" | "privacy" | "verification_status" | "usn" | "degree" | "created_at"
 >;
 
 
 const DEFAULT_PRIVACY: Privacy = { dm: "members", show_work: true, show_industry: true, show_location: true, show_linkedin: false };
 
-export default async function MemberProfilePage({ params }: { params: Promise<{ id: string }> }) {
+export default async function MemberProfilePage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ as?: string }>;
+}) {
   const { id } = await params;
+  // ?as=member on your own profile: see it the way other members do.
+  const asMember = (await searchParams).as === "member";
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const { supabase, me, verified, isAdmin } = await requireMember(`/directory/${id}`);
   const careersEnabledPromise = getCareersEnabled();
 
-  // Row Level Security decides who can load this row at all: verified members
-  // see verified members; contact details live in a separate, stricter table.
-  const { data: p } = await supabase
-    .from("profiles")
+  // Same generous per-member budget as the directory list: reading profiles
+  // one by one is how a scraper would go around the list's page cap.
+  if (id !== me.id && !isAdmin) {
+    let tooFast = false;
+    try {
+      await rateLimit(supabase, `directory:${me.id}`, 300, 3600);
+    } catch {
+      tooFast = true;
+    }
+    if (tooFast) {
+      return (
+        <>
+          <main className="mx-auto max-w-2xl px-5 py-20">
+            <EmptyState
+              title="That is a lot of profiles"
+              body="Please take a short break and try again in a little while."
+              action={{ href: "/directory", label: "Back to the Alumni Network" }}
+            />
+          </main>
+          <Footer />
+        </>
+      );
+    }
+  }
+
+  // member_directory decides who can load this row at all (verified members
+  // see verified members) and masks work, location, field and LinkedIn by the
+  // member's own switches; their own view and admins see everything. The ID
+  // number is never shown to other members: it is read only for the member
+  // themselves or an admin. Contact details live in a stricter table.
+  const { data: row } = await supabase
+    .from("member_directory")
     .select(
-      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_url, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, usn, degree, created_at"
+      "id, full_name, photo_url, user_type, job_title, company, graduation_year, branch, current_city, country, industry, linkedin_url, linkedin_verified, bio, is_mentor, mentor_bio, skills, interests, privacy, verification_status, degree, created_at"
     )
     .eq("id", id)
-    .maybeSingle<Shown>();
+    .maybeSingle<Omit<Shown, "usn"> & { linkedin_url: string | null }>();
+  const ownUsn =
+    row && (id === me.id || isAdmin)
+      ? ((await profileRows(supabase).eq("id", id).select("usn").maybeSingle<{ usn: string | null }>()).data?.usn ?? null)
+      : null;
+  const p: Shown | null = row ? { ...row, usn: ownUsn } : null;
+  const card = row
+    ? { linkedin_url: row.linkedin_url, company: row.company, job_title: row.job_title, current_city: row.current_city, industry: row.industry }
+    : null;
 
-  if (!p) {
-    return (
-      <>
-        <main className="mx-auto max-w-2xl px-5 py-20">
-          <EmptyState
-            title="This profile is not visible to you"
-            body="Member profiles are visible to verified members of the Network."
-            action={{ href: "/directory", label: "Back to the Alumni Network" }}
-          />
-        </main>
-        <Footer />
-      </>
-    );
-  }
+  // No row means the id does not exist, or Row Level Security hides it from this
+  // viewer (a student, an unverified or suspended account). Either way the
+  // profile is not here for this request, so return a real 404 rather than a
+  // 200 page — this also avoids revealing that a hidden profile exists.
+  if (!p) notFound();
 
   const own = p.id === me.id;
   // The member's own visibility choices. Their own view and admins see everything.
   const privacy = { ...DEFAULT_PRIVACY, ...(p.privacy ?? {}) };
-  const all = own || isAdmin;
+  const preview = own && asMember;
+  const all = (own && !preview) || (isAdmin && !preview);
   const showWork = all || privacy.show_work;
   const showIndustry = all || privacy.show_industry !== false;
   const showLocation = all || privacy.show_location;
@@ -88,9 +126,9 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
     own || !verified ? Promise.resolve({ data: false }) : supabase.rpc("can_dm", { p_target: id }),
   ]);
   const reactions = await myReactions(supabase, me.id, posts.map((x) => x.id));
-  const role = showWork ? [p.job_title, p.company].filter(Boolean).join(" at ") : "";
-  const place = showLocation ? [p.current_city, p.country].filter(Boolean).join(", ") : "";
-  const linkedin = showLinkedin ? safeUrl(p.linkedin_url) : null;
+  const role = showWork ? [card?.job_title, card?.company].filter(Boolean).join(" at ") : "";
+  const place = showLocation ? [card?.current_city, p.country].filter(Boolean).join(", ") : "";
+  const linkedin = showLinkedin ? safeUrl(card?.linkedin_url) : null;
   const myChapters = ((chapters.data ?? []) as { role: string; chapter: { name: string; slug: string } | { name: string; slug: string }[] | null }[])
     .map((c) => ({ role: c.role, ...(Array.isArray(c.chapter) ? c.chapter[0] : c.chapter) }))
     .filter((c): c is { role: string; name: string; slug: string } => Boolean(c?.slug));
@@ -98,6 +136,15 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
   return (
     <>
       <main className="mx-auto max-w-[1080px] px-4 pb-16 pt-6 md:px-8">
+        {preview && (
+          <p role="status" className="sheet mb-5 flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-[0.9375rem]">
+            <strong>Preview: this is what other members see.</strong>
+            <span className="text-ink/75">Anything you switched off in your privacy settings is hidden here.</span>
+            <a href="/profile" className="font-semibold underline">
+              Back to your profile
+            </a>
+          </p>
+        )}
         <Link href="/directory" className="inline-flex items-center gap-2 text-sm font-semibold text-ink/70 hover:text-ink">
           <Icon name="back" className="h-4 w-4" /> Alumni Network
         </Link>
@@ -207,7 +254,7 @@ export default async function MemberProfilePage({ params }: { params: Promise<{ 
         </div>
 
           <aside className="flex flex-col gap-7 lg:col-start-1 lg:row-start-2">
-            {showIndustry && p.industry && <Block title="Field of work"><p className="text-sm">{p.industry}</p></Block>}
+            {showIndustry && card?.industry && <Block title="Field of work"><p className="text-sm">{card.industry}</p></Block>}
             {p.skills.length > 0 && (
               <Block title="Skills"><Tags items={p.skills} /></Block>
             )}

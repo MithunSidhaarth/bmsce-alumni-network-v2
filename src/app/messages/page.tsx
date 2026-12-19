@@ -24,16 +24,22 @@ export default async function MessagesIndex({
   }
 
   return (
-    <section className="hidden min-w-0 flex-1 flex-col items-center justify-center px-8 text-center md:flex">
+    // Normally the empty right pane (desktop only). But when opening a
+    // conversation failed, the message must be seen on a phone too, where the
+    // inbox otherwise fills the screen: show this pane then, with a way back.
+    <section className={`min-w-0 flex-1 flex-col items-center justify-center px-8 py-16 text-center md:flex ${problem ? "flex" : "hidden"}`}>
       {problem ? (
         <>
           <p className="hand text-[1.7rem] text-pin">Could not open that conversation</p>
-          <p className="mt-2 max-w-sm text-sm text-ink/70">{problem}</p>
+          <p className="mt-2 max-w-sm text-sm text-ink/80">{problem}</p>
+          <Link href="/messages" className="btn btn-ghost btn-sm mt-5 md:hidden">
+            Back to messages
+          </Link>
         </>
       ) : (
         <>
           <p className="hand text-[1.9rem] text-forest">Pick a conversation</p>
-          <p className="mt-2 max-w-sm text-sm text-ink/70">
+          <p className="mt-2 max-w-sm text-sm text-ink/80">
             Or start one from any member&rsquo;s profile in the{" "}
             <Link href="/directory" className="font-semibold text-forest underline underline-offset-4">
               Alumni Network

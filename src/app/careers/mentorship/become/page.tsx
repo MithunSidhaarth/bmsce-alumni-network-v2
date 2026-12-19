@@ -6,7 +6,8 @@ import Footer from "@/components/Footer";
 import Eyebrow from "@/components/Eyebrow";
 import BecomeMentorForm from "./BecomeMentorForm";
 import { createClient } from "@/lib/supabase/server";
-import type { Profile } from "@/lib/types";
+import { PROFILE_COLUMNS, type Profile } from "@/lib/types";
+import { profileRows } from "@/lib/profileRows";
 
 export const metadata: Metadata = {
   title: "Become a Mentor: BMSCE Alumni Network",
@@ -21,10 +22,9 @@ export default async function BecomeMentorPage() {
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("*")
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select(PROFILE_COLUMNS)
     .single<Profile>();
 
   if (!profile || !profile.onboarded) redirect("/onboarding");
@@ -55,7 +55,7 @@ export default async function BecomeMentorPage() {
                 </p>
                 <Link
                   href="/careers/mentorship"
-                  className="mt-6 inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon"
+                  className="btn mt-6"
                 >
                   Browse mentors
                 </Link>

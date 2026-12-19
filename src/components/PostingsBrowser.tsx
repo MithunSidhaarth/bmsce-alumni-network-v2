@@ -135,7 +135,7 @@ export default function PostingsBrowser({
           <button
             type="button"
             onClick={clear}
-            className="group shrink-0 self-start font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-oxblood lg:self-center"
+            className="group shrink-0 self-start font-sans text-sm font-medium text-oxblood lg:self-center"
           >
             <span className="border-b border-gold pb-1 transition-colors group-hover:border-oxblood">
               Clear
@@ -151,7 +151,7 @@ export default function PostingsBrowser({
         {canPost && (
           <Link
             href="/careers/post"
-            className="rounded-sm bg-oxblood px-5 py-2.5 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+            className="btn btn-sm"
           >
             Post an opening
           </Link>

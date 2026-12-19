@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { gsap } from "@/lib/gsap";
 import { motionOK } from "@/lib/motion";
 import { pic } from "@/lib/pic";
 import Icon from "../Icon";
@@ -40,6 +39,12 @@ export default function Rewind({ years, total }: { years: RewindYear[]; total: n
   // Step 2: once the layout has switched to its pinned form, wire it to scroll.
   useEffect(() => {
     if (!pinned || !root.current || !track.current) return;
+    let dead = false;
+    let revert: (() => void) | undefined;
+    // GSAP is fetched only now, when this section is near: the page's first
+    // load never waits for it.
+    import("@/lib/gsap").then(({ gsap }) => {
+    if (dead) return;
     const ctx = gsap.context(() => {
       const t = track.current!;
       const distance = () => Math.max(0, t.scrollWidth - window.innerWidth);
@@ -83,7 +88,12 @@ export default function Rewind({ years, total }: { years: RewindYear[]; total: n
         scrollTrigger: { trigger: root.current, start: "top top", end: () => `+=${scroll()}`, scrub: true },
       });
     }, root);
-    return () => ctx.revert();
+    revert = () => ctx.revert();
+    }).catch(() => undefined);
+    return () => {
+      dead = true;
+      revert?.();
+    };
   }, [pinned]);
 
   // Photographs further along the strip are off screen sideways, so the
@@ -113,7 +123,7 @@ export default function Rewind({ years, total }: { years: RewindYear[]; total: n
       <div ref={track} className={`flex w-max items-stretch ${pinned ? "h-full will-change-transform" : "snap-x"}`}>
         {/* Title panel */}
         <div className="flex w-[88vw] shrink-0 snap-start flex-col justify-center px-5 md:w-[62vw] md:px-16">
-          <p className="label-mono text-tangerine">Rewind</p>
+          <p className="label-mono text-tangerine">Rewind: photos by year</p>
           <h2 id="rewind-title" className="mt-4 font-display text-[clamp(2.6rem,min(9vw,15vh),7.5rem)] font-extrabold leading-[0.84] tracking-[-0.045em]">
             Keep scrolling.
             <br />
@@ -121,9 +131,11 @@ export default function Rewind({ years, total }: { years: RewindYear[]; total: n
           </h2>
           <p className="mt-6 max-w-md text-lg text-ivory/70">
             {total} moments from the Network&rsquo;s own photographs, year by year.
-            {pinned ? "" : " Swipe sideways."}
+            {pinned ? " Keep scrolling down to travel through them." : " Swipe sideways to travel through them."}
           </p>
-          <Icon name="arrow" className="mt-8 h-10 w-10 text-tangerine" />
+          <Link href="/gallery" className="btn btn-paper mt-6 h-12 self-start px-6 text-base">
+            See all the photos <Icon name="arrow" className="h-4 w-4" />
+          </Link>
         </div>
 
         {years.map((y) => (

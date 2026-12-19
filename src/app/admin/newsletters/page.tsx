@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import NewsletterAdmin from "./NewsletterAdmin";
-import { createClient } from "@/lib/supabase/server";
+import { requireAdminPage } from "@/lib/staff";
 import type { Newsletter } from "@/lib/types";
 
 export const metadata: Metadata = {
-  title: "Admin · Newsletters: BMSCE Alumni Network",
+  title: "PDF archive · Admin",
 };
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminNewslettersPage() {
-  const supabase = await createClient();
+  const { supabase } = await requireAdminPage("/admin/newsletters");
 
   const { data: existing } = await supabase
     .from("newsletters")
@@ -28,14 +28,14 @@ export default async function AdminNewslettersPage() {
       <p className="mt-4 max-w-xl font-sans text-base leading-relaxed text-ink/70">
         Add a past newsletter as a PDF and tag it with a year (and an
         optional title if there&rsquo;s more than one that year). It appears
-        in the archive on the public{" "}
+        in the{" "}
         <Link
-          href="/newsletter"
+          href="/blog#archive"
           className="text-oxblood underline decoration-accent underline-offset-4 hover:text-maroon"
         >
-          Newsletter page
+          newsletter archive on Blog &amp; Insights
         </Link>{" "}
-        right away.
+        right away. While Blog &amp; Insights is switched off in Settings, the archive is hidden with it.
       </p>
       <div className="mt-10">
         <NewsletterAdmin existing={existing ?? []} />

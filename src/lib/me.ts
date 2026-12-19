@@ -53,6 +53,13 @@ export async function requireMember(next: string) {
 export async function requireAdmin() {
   const ctx = await requireMember("/admin");
   if (!ctx.isAdmin) redirect("/");
+  // When the Google-only rule is on (migration 0056), is_admin() in the
+  // database also requires a recent Google sign-in, so an admin signed in any
+  // other way would hit a wall of empty pages and refused writes. Send them to
+  // sign in with Google instead, with a clear message.
+  const { data: state } = await ctx.supabase.rpc("admin_session_state");
+  const s = state as { role_admin?: boolean; google_required?: boolean; ok?: boolean } | null;
+  if (s?.role_admin && s.google_required && !s.ok) redirect("/login?reauth=google&next=/admin");
   return ctx;
 }
 

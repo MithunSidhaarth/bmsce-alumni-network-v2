@@ -6,7 +6,7 @@ import { isCronRequest, serverClient, serverSecret } from "@/lib/server/cron";
 // only runs when called with the cron secret. A failure is recorded in
 // ig_sync_runs and returned as JSON: it never affects the public site.
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export async function GET(request: Request) {
   if (!isCronRequest(request)) {
@@ -20,6 +20,7 @@ export async function GET(request: Request) {
     const result = await runInstagramSync(serverClient(), { trigger: "schedule", secret });
     return NextResponse.json(result, { status: result.status === "failed" ? 502 : 200 });
   } catch (e) {
-    return NextResponse.json({ status: "failed", error: e instanceof Error ? e.message : "Unknown error" }, { status: 500 });
+    console.error("[cron/instagram]", e);
+    return NextResponse.json({ status: "failed", error: "failed" }, { status: 500 });
   }
 }

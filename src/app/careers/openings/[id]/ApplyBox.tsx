@@ -159,7 +159,7 @@ export default function ApplyBox({
         </p>
         <Link
           href="/careers/my-postings"
-          className="mt-4 inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+          className="btn mt-4"
         >
           View applicants
         </Link>
@@ -175,7 +175,7 @@ export default function ApplyBox({
         </p>
         <Link
           href="/login"
-          className="mt-4 inline-flex items-center justify-center rounded-sm bg-oxblood px-6 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.12em] text-ivory transition-colors hover:bg-maroon"
+          className="btn mt-4"
         >
           Sign in
         </Link>
@@ -292,7 +292,7 @@ export default function ApplyBox({
           type="button"
           onClick={submit}
           disabled={busy}
-          className="rounded-sm bg-oxblood px-7 py-3 font-sans text-[12px] font-medium uppercase tracking-[0.14em] text-ivory transition-colors hover:bg-maroon disabled:opacity-60"
+          className="btn disabled:opacity-60"
         >
           {busy ? "Sending…" : "Submit application"}
         </button>

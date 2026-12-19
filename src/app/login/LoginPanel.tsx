@@ -6,6 +6,15 @@ import Eyebrow from "@/components/Eyebrow";
 import LoginButtons from "./LoginButtons";
 import { Typewriter } from "@/components/v2/Typewriter";
 import Icon from "@/components/v2/Icon";
+import type { SignInError } from "@/lib/nav";
+import CheckinBanner from "./CheckinBanner";
+
+const ERROR_TEXT: Record<SignInError, string> = {
+  cancelled: "Sign-in was cancelled, so nothing changed. Pick a way to sign in below when you're ready.",
+  expired:
+    "That link has expired, was already used, or was opened in a different browser from the one that asked for it. Email links work once, for about an hour: ask for a new one below.",
+  auth: "That sign-in did not work. Try again below, or use a different way to sign in.",
+};
 
 // Returning members. Alumni/student switch is client state + replaceState so
 // it is instant (a <Link> would re-render the whole server page).
@@ -13,10 +22,13 @@ export default function LoginPanel({
   initialStudent,
   next,
   error,
+  checkinFor = null,
 }: {
   initialStudent: boolean;
   next: string;
-  error: boolean;
+  error: SignInError | null;
+  /** The event's title when signing in from its check-in QR code. */
+  checkinFor?: string | null;
 }) {
   const [isStudent, setIsStudent] = useState(initialStudent);
 
@@ -36,7 +48,8 @@ export default function LoginPanel({
 
   return (
     <>
-      <div className="hidden lg:block">
+      {checkinFor && <CheckinBanner title={checkinFor} mode="login" otherHref={joinHref} />}
+      <div className={checkinFor ? "hidden" : "hidden lg:block"}>
         <Eyebrow>Members</Eyebrow>
         <h1 className="mt-5 font-display text-[clamp(2.25rem,5vw,3.25rem)] leading-[1.02] tracking-tight text-ink">
           Welcome back,
@@ -73,7 +86,7 @@ export default function LoginPanel({
           role="alert"
           className="mt-6 rounded-xl border border-oxblood/30 bg-paper px-4 py-3 font-sans text-sm text-oxblood"
         >
-          That sign-in did not work. Email links work once, for about an hour, in the browser where you asked for them: ask for a new one below.
+          {ERROR_TEXT[error]}
         </p>
       )}
 

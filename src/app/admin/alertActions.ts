@@ -19,5 +19,5 @@ export async function saveAdminAlertPrefs(prefs: Record<string, string>): Promis
   }
   const { error } = await supabase.from("admin_alert_prefs").upsert(row, { onConflict: "admin_id" });
   if (error) throw fail(error.message);
-  revalidatePath("/admin");
+  revalidatePath("/admin/settings");
 }

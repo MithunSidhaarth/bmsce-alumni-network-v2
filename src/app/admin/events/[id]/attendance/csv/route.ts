@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
-import type { AdminAttendee } from "@/lib/eventCheckin";
+import { sourceLabel, type AdminAttendee } from "@/lib/eventCheckin";
 
 export const dynamic = "force-dynamic";
 
@@ -29,9 +29,9 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   const ist = (iso: string) =>
     new Date(iso).toLocaleString("en-GB", { timeZone: "Asia/Kolkata", dateStyle: "medium", timeStyle: "short" });
   const lines = [
-    ["Name", "Email", "Batch", "Branch", "Member type", "Verification", "Source", "Checked in (IST)"].join(","),
+    ["Name", "Email", "Batch", "Branch", "Member type", "Verification", "How (Venue code / Desk / Self-reported)", "Checked in (IST)"].join(","),
     ...rows.map((r) =>
-      [r.full_name, r.email, r.graduation_year, r.branch, r.user_type, r.verification_status, r.source, ist(r.checked_in_at)]
+      [r.full_name, r.email, r.graduation_year, r.branch, r.user_type, r.verification_status, sourceLabel(r.source), ist(r.checked_in_at)]
         .map(cell)
         .join(",")
     ),

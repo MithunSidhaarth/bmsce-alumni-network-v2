@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { motionOK } from "@/lib/motion";
+import { useRef } from "react";
+import Link from "next/link";
+import { useLazyGsap } from "@/lib/useLazyGsap";
 
 /**
  * The chapter ticker. It drifts on its own, and it listens to the page: scroll
@@ -12,9 +12,7 @@ import { motionOK } from "@/lib/motion";
 export default function VelocityMarquee({ items }: { items: string[] }) {
   const track = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    const el = track.current;
-    if (!el || !motionOK()) return;
+  useLazyGsap(track, ({ gsap, ScrollTrigger }, el) => {
     const setX = gsap.quickSetter(el, "x", "px");
     const setSkew = gsap.quickSetter(el, "skewX", "deg");
     let x = 0;
@@ -41,7 +39,7 @@ export default function VelocityMarquee({ items }: { items: string[] }) {
       gsap.ticker.remove(tick);
       watcher.kill();
     };
-  }, []);
+  });
 
   return (
     <div className="overflow-hidden border-y-[1.5px] sig border-brand-ink bg-brand-ink py-3.5 text-ivory">
@@ -57,7 +55,9 @@ export default function VelocityMarquee({ items }: { items: string[] }) {
           </ul>
         ))}
       </div>
-      <p className="sr-only">Chapters in {items.join(", ")}.</p>
+      <p className="sr-only">
+        Chapters in {items.join(", ")}. <Link href="/chapters">See all chapters</Link>.
+      </p>
     </div>
   );
 }

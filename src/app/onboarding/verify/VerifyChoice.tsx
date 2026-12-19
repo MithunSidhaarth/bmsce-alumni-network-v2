@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { verifyPath, type VerificationState } from "@/lib/verification";
 import Icon from "@/components/v2/Icon";
+import { useBackForwardReset } from "@/lib/useBackForwardReset";
 import ProofUploader from "@/components/v2/ProofUploader";
 
 // ---------------------------------------------------------------------------
@@ -42,6 +43,7 @@ export default function VerifyChoice({
   initial,
   signedInWithLinkedIn,
   linkedinError,
+  rejectionReason = null,
 }: {
   userId: string;
   firstName: string | null;
@@ -49,21 +51,35 @@ export default function VerifyChoice({
   initial: VerificationState;
   signedInWithLinkedIn: boolean;
   linkedinError: string | null;
+  /** Why an admin did not approve the last attempt, if they said. */
+  rejectionReason?: string | null;
 }) {
   const router = useRouter();
   const supabase = useMemo(() => createClient(), []);
   const linked = initial.linkedin_linked || signedInWithLinkedIn;
-  const [docOpen, setDocOpen] = useState(initial.document_status !== "none");
+  const [docOpen, setDocOpen] = useState(initial.document_status !== "none" || initial.verification_status === "rejected");
   // Null until the uploader has loaded the member's files.
   const [docCount, setDocCount] = useState<number | null>(null);
   const [linking, setLinking] = useState(false);
+  // Back from LinkedIn (cancel) restores the page from bfcache mid-"Opening
+  // LinkedIn…"; let them try again.
+  useBackForwardReset(() => setLinking(false));
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<string | null>(linkedinError ? friendlyLinkError(linkedinError) : null);
 
-  const docsSent = docCount === null ? initial.document_status !== "none" : docCount > 0;
-  const done = linked || docsSent || initial.verification_status === "verified";
+  // After a rejection only a new upload counts: the old documents and an
+  // already linked LinkedIn were what the admin turned down.
+  const rejected = initial.verification_status === "rejected";
+  const [baseline, setBaseline] = useState<number | null>(null);
+  const newUpload = docCount !== null && baseline !== null && docCount > baseline;
+  const docsSent = rejected ? newUpload : docCount === null ? initial.document_status !== "none" : docCount > 0;
+  const done = rejected ? newUpload : linked || docsSent || initial.verification_status === "verified";
   const goingSomewhere = next !== "/";
-  const onCount = useCallback((n: number) => setDocCount(n), []);
+  const onCount = useCallback((n: number) => {
+    setDocCount(n);
+    setBaseline((b) => (b === null ? n : b));
+  }, []);
+  const reason = rejectionReason?.trim().replace(/[.!\s]+$/, "") || null;
 
   // Busy buttons use aria-disabled, not disabled: .btn:disabled fades to 50%
   // and the "Opening…" text would drop under 4.5:1.
@@ -97,10 +113,16 @@ export default function VerifyChoice({
 
   return (
     <div className="mx-auto max-w-[920px]">
-      <p className="label-mono text-accent">{done ? "Step complete" : "Last step"}</p>
+      <p className="label-mono text-accent">{done ? (rejected ? "Sent again" : "Step complete") : rejected ? "Not approved yet" : "Last step"}</p>
       <h1 className="mt-3 font-display text-[clamp(2.1rem,6.5vw,3.5rem)] leading-[0.98] tracking-tight text-ink">
         {done ? (
-          <>You&rsquo;re all set{firstName ? `, ${firstName}` : ""}.</>
+          rejected ? (
+            <>Thanks{firstName ? `, ${firstName}` : ""}. We&rsquo;ll look again.</>
+          ) : (
+            <>You&rsquo;re all set{firstName ? `, ${firstName}` : ""}.</>
+          )
+        ) : rejected ? (
+          <>Your document wasn&rsquo;t accepted{firstName ? `, ${firstName}` : ""}.</>
         ) : (
           <>Show us you&rsquo;re from BMSCE{firstName ? `, ${firstName}` : ""}.</>
         )}
@@ -108,8 +130,15 @@ export default function VerifyChoice({
       <p className="mt-4 max-w-2xl text-[1.0625rem] leading-relaxed text-ink/80">
         {done
           ? "An admin will check it and approve you, usually within a day. You can use the Network in the meantime."
-          : "Pick one. Either is enough, and an admin then approves you. It keeps the Network to real BMSCE people."}
+          : rejected
+            ? "Please upload a different document below: a clearer photo, or another of the documents listed. An admin will review it again."
+            : "Pick one. Either is enough, and an admin then approves you. It keeps the Network to real BMSCE people."}
       </p>
+      {rejected && reason && !done && (
+        <p className="sheet mt-5 max-w-2xl px-4 py-3 text-[0.9375rem]">
+          <strong>The admin&rsquo;s note:</strong> {reason}.
+        </p>
+      )}
 
       {error && (
         <p role="alert" className="sheet mt-6 border-pin/40 px-4 py-3 text-sm font-medium text-pin">
@@ -168,7 +197,7 @@ export default function VerifyChoice({
             <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-lg bg-ink text-paper">
               <Icon name="book" className="h-6 w-6" />
             </span>
-            {docsSent ? <DoneChip>Sent for review</DoneChip> : <span className="label-mono text-ink/70">About a minute</span>}
+            {docsSent ? <DoneChip>Sent for review</DoneChip> : <span className="label-mono text-ink/75">{rejected ? "Upload another" : "About a minute"}</span>}
           </div>
           <h2 id="opt-doc" className="mt-4 font-display text-2xl leading-tight text-ink">
             Upload a supporting document
@@ -220,7 +249,7 @@ export default function VerifyChoice({
         </p>
       )}
       {goingSomewhere && !done && initial.required && (
-        <p className="mt-3 text-xs text-ink/80">Once it&rsquo;s done, we&rsquo;ll take you straight to where you were going.</p>
+        <p className="mt-3 text-sm text-ink/80">Once it&rsquo;s done, we&rsquo;ll take you straight to where you were going.</p>
       )}
     </div>
   );

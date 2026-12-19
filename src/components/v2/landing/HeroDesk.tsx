@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { motionOK } from "@/lib/motion";
+import { useLazyGsap } from "@/lib/useLazyGsap";
 import { pic } from "@/lib/pic";
 import Icon from "../Icon";
 
@@ -13,15 +12,22 @@ const STEP = 40; // degrees between neighbouring photographs on the spiral
 
 /**
  * A headline line split into letters that rise out of a mask. Letters are
- * grouped by word, and a word never breaks across lines.
+ * grouped by word, and a word never breaks across lines. The letters are
+ * real text from the first byte: the rise is a CSS animation (v2.css), so the
+ * headline never waits for a script, and reduced motion shows it still.
+ * The heading carries the sentence once as its accessible name; the letters
+ * themselves are hidden from screen readers so it is never read twice.
  */
-function Letters({ text, className = "" }: { text: string; className?: string }) {
+function Letters({ text, className = "", start = 0 }: { text: string; className?: string; start?: number }) {
+  const words = text.split(" ");
+  // Where each word's first letter falls in the whole headline, for the stagger.
+  const offsets = words.map((_, w) => start + words.slice(0, w).reduce((sum, x) => sum + [...x].length, 0));
   return (
     <span className={className} aria-hidden="true">
-      {text.split(" ").map((word, w, all) => (
+      {words.map((word, w, all) => (
         <span key={w} className="inline-block whitespace-nowrap">
           {[...word].map((ch, i) => (
-            <span key={i} className="hero-char inline-block will-change-transform">
+            <span key={i} className="hero-char inline-block" style={{ ["--n" as string]: offsets[w] + i }}>
               {ch}
             </span>
           ))}
@@ -54,132 +60,123 @@ export default function HeroDesk({
   const [live, setLive] = useState(false);
   const [spun, setSpun] = useState(false);
   const dragged = useRef(false);
+  // A push from the turn buttons, picked up by the spiral's next frame.
+  const push = useRef(0);
 
-  useEffect(() => {
-    const el = root.current;
-    const st = stage.current;
-    const rg = ring.current;
-    if (!el || !st || !rg || !motionOK()) return;
-    setLive(true);
+  // The headline, words and photographs arrive by CSS alone. GSAP is loaded
+  // after the page is up, only to make the spiral turn, lean and spin.
+  useLazyGsap(
+    root,
+    ({ gsap, ScrollTrigger }, el) => {
+      const st = stage.current;
+      const rg = ring.current;
+      if (!st || !rg) return;
+      setLive(true);
 
-    const cards = Array.from(rg.querySelectorAll<HTMLElement>(".ring-card"));
-    const state = { angle: -18, velocity: 0, tilt: -9, tiltTo: -9, dragging: false, lastX: 0, moved: 0, started: false };
-    const sizeRing = () => rg.style.setProperty("--r", `${Math.round(Math.min(st.clientWidth * 0.6, st.clientHeight * 0.95))}px`);
-    sizeRing();
-    window.addEventListener("resize", sizeRing);
+      const cards = Array.from(rg.querySelectorAll<HTMLElement>(".ring-card"));
+      const state = { angle: -18, velocity: 0, tilt: -9, tiltTo: -9, dragging: false, lastX: 0, moved: 0 };
+      const sizeRing = () => rg.style.setProperty("--r", `${Math.round(Math.min(st.clientWidth * 0.6, st.clientHeight * 0.95))}px`);
+      sizeRing();
+      window.addEventListener("resize", sizeRing);
 
-    const ctx = gsap.context(() => {
-      gsap.set(".hero-pre", { visibility: "visible" });
-      gsap.set(".hero-char", { yPercent: 118, rotate: 7 });
-      gsap.set(".hero-hl", { backgroundSize: "0% 100%" });
-      gsap.set([".hero-stamp", ".hero-fade"], { autoAlpha: 0 });
-      gsap.set(cards, { "--pop": "1500px", autoAlpha: 0 });
+      const ctx = gsap.context(() => {
+        // Scrolling on: the spiral sinks back and the page takes over.
+        gsap.to(st, { yPercent: 14, scale: 0.86, autoAlpha: 0.35, ease: "none", scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: 0.5 } });
+        const watcher = ScrollTrigger.create({});
 
-      // The entrance waits until the hero is really on screen, so it is never
-      // spent while the page sits in a background tab.
-      const intro = gsap
-        .timeline({ paused: true, defaults: { ease: "power4.out" } })
-        .to(".hero-stamp", { autoAlpha: 1, duration: 0.5 })
-        .to(".hero-char", { yPercent: 0, rotate: 0, duration: 0.95, stagger: 0.03 }, "-=0.3")
-        .to(".hero-hl", { backgroundSize: "100% 100%", duration: 0.7, ease: "power2.inOut" }, "-=0.45")
-        .to(".hero-fade", { autoAlpha: 1, duration: 0.7, stagger: 0.1 }, "-=0.5")
-        .to(cards, { "--pop": "0px", autoAlpha: 1, duration: 1.3, stagger: 0.09, ease: "expo.out" }, 0.15)
-        .add(() => {
-          state.started = true;
-        }, 0.2);
-      const io = new IntersectionObserver(
-        ([entry]) => {
-          if (!entry.isIntersecting) return;
-          io.disconnect();
-          intro.play();
-        },
-        { threshold: 0.25 }
-      );
-      io.observe(el);
-
-      // Scrolling on: the spiral sinks back and the page takes over.
-      gsap.to(st, { yPercent: 14, scale: 0.86, autoAlpha: 0.35, ease: "none", scrollTrigger: { trigger: el, start: "top top", end: "bottom top", scrub: 0.5 } });
-      const watcher = ScrollTrigger.create({});
-
-      const tick = (_t: number, delta: number) => {
-        if (!state.started) return;
-        const dt = Math.min(delta, 50);
-        if (!state.dragging) {
-          const scrollPush = gsap.utils.clamp(-0.5, 0.5, watcher.getVelocity() / 9000);
-          state.angle += (0.0075 + scrollPush) * dt + state.velocity;
-          state.velocity *= 0.94;
-        }
-        state.tilt += (state.tiltTo - state.tilt) * 0.08;
-        rg.style.setProperty("--angle", `${state.angle.toFixed(2)}deg`);
-        rg.style.setProperty("--tilt", `${state.tilt.toFixed(2)}deg`);
-        // Light the photographs from the front: the more a card faces away,
-        // the darker it gets, which is what makes the turn read as depth.
-        cards.forEach((card, i) => {
-          const facing = Math.cos(((state.angle + i * STEP) * Math.PI) / 180);
-          card.style.filter = `brightness(${(0.5 + 0.5 * Math.max(0, facing)).toFixed(2)})`;
-        });
-      };
-      gsap.ticker.add(tick);
-
-      const down = (e: PointerEvent) => {
-        state.dragging = true;
-        state.lastX = e.clientX;
-        state.moved = 0;
-        dragged.current = false;
-      };
-      const move = (e: PointerEvent) => {
-        if (state.dragging) {
-          const dx = e.clientX - state.lastX;
-          state.lastX = e.clientX;
-          state.moved += Math.abs(dx);
-          state.angle += dx * 0.32;
-          state.velocity = dx * 0.32;
-          // Only now is it a drag: keep receiving the pointer even if it
-          // leaves the stage, and swallow the click that would follow.
-          if (state.moved > 6 && !dragged.current) {
-            dragged.current = true;
-            setSpun(true);
-            st.setPointerCapture(e.pointerId);
+        const tick = (_t: number, delta: number) => {
+          const dt = Math.min(delta, 50);
+          if (push.current) {
+            state.velocity += push.current;
+            push.current = 0;
           }
-        }
-        const box = st.getBoundingClientRect();
-        state.tiltTo = -9 - ((e.clientY - box.top) / box.height - 0.5) * 12;
-      };
-      const up = () => {
-        state.dragging = false;
-      };
-      const leave = () => {
-        state.tiltTo = -9;
-      };
-      st.addEventListener("pointerdown", down);
-      st.addEventListener("pointermove", move);
-      st.addEventListener("pointerup", up);
-      st.addEventListener("pointercancel", up);
-      st.addEventListener("pointerleave", leave);
+          if (!state.dragging) {
+            const scrollPush = gsap.utils.clamp(-0.5, 0.5, watcher.getVelocity() / 9000);
+            state.angle += (0.0075 + scrollPush) * dt + state.velocity;
+            state.velocity *= 0.94;
+          }
+          state.tilt += (state.tiltTo - state.tilt) * 0.08;
+          rg.style.setProperty("--angle", `${state.angle.toFixed(2)}deg`);
+          rg.style.setProperty("--tilt", `${state.tilt.toFixed(2)}deg`);
+          // Light the photographs from the front: the more a card faces away,
+          // the darker it gets, which is what makes the turn read as depth.
+          cards.forEach((card, i) => {
+            const facing = Math.cos(((state.angle + i * STEP) * Math.PI) / 180);
+            card.style.filter = `brightness(${(0.5 + 0.5 * Math.max(0, facing)).toFixed(2)})`;
+          });
+        };
+        gsap.ticker.add(tick);
+
+        const down = (e: PointerEvent) => {
+          state.dragging = true;
+          state.lastX = e.clientX;
+          state.moved = 0;
+          dragged.current = false;
+        };
+        const move = (e: PointerEvent) => {
+          if (state.dragging) {
+            const dx = e.clientX - state.lastX;
+            state.lastX = e.clientX;
+            state.moved += Math.abs(dx);
+            state.angle += dx * 0.32;
+            state.velocity = dx * 0.32;
+            // Only now is it a drag: keep receiving the pointer even if it
+            // leaves the stage, and swallow the click that would follow.
+            if (state.moved > 6 && !dragged.current) {
+              dragged.current = true;
+              setSpun(true);
+              st.setPointerCapture(e.pointerId);
+            }
+          }
+          const box = st.getBoundingClientRect();
+          state.tiltTo = -9 - ((e.clientY - box.top) / box.height - 0.5) * 12;
+        };
+        const up = () => {
+          state.dragging = false;
+        };
+        const leave = () => {
+          state.tiltTo = -9;
+        };
+        st.addEventListener("pointerdown", down);
+        st.addEventListener("pointermove", move);
+        st.addEventListener("pointerup", up);
+        st.addEventListener("pointercancel", up);
+        st.addEventListener("pointerleave", leave);
+
+        return () => {
+          gsap.ticker.remove(tick);
+          st.removeEventListener("pointerdown", down);
+          st.removeEventListener("pointermove", move);
+          st.removeEventListener("pointerup", up);
+          st.removeEventListener("pointercancel", up);
+          st.removeEventListener("pointerleave", leave);
+        };
+      }, el);
 
       return () => {
-        io.disconnect();
-        gsap.ticker.remove(tick);
-        st.removeEventListener("pointerdown", down);
-        st.removeEventListener("pointermove", move);
-        st.removeEventListener("pointerup", up);
-        st.removeEventListener("pointercancel", up);
-        st.removeEventListener("pointerleave", leave);
+        window.removeEventListener("resize", sizeRing);
+        ctx.revert();
       };
-    }, el);
+    },
+    { margin: "0px" }
+  );
 
-    return () => {
-      window.removeEventListener("resize", sizeRing);
-      ctx.revert();
-      setLive(false);
-    };
-  }, []);
+  // Turn the spiral by a button, for anyone who can't or won't drag.
+  const turn = (dir: 1 | -1) => {
+    const rg = ring.current;
+    if (!rg) return;
+    if (live) {
+      push.current = dir * 2.4;
+      return;
+    }
+    const now = parseFloat(getComputedStyle(rg).getPropertyValue("--angle")) || -18;
+    rg.style.setProperty("--angle", `${now + dir * STEP}deg`);
+  };
 
   return (
     <section ref={root} className="relative overflow-hidden">
       <div className="mx-auto grid max-w-7xl gap-8 px-5 pb-14 pt-8 md:px-10 md:pb-20 md:pt-12 lg:grid-cols-[1.02fr_1fr] lg:items-center">
-        {/* Hidden for a moment while motion is on, so the entrance never flashes. */}
-        <div className="hero-pre relative z-10 motion-ok:invisible motion-ok:[animation:hero-failsafe_0s_4s_forwards]">
+        <div className="relative z-10">
           <p className="hero-stamp stamp text-forest">Est. 1946 · Basavanagudi, Bengaluru</p>
           <h1
             aria-label="Once BMSCE. Always BMSCE."
@@ -189,8 +186,8 @@ export default function HeroDesk({
               <Letters text="Once BMSCE." />
             </span>
             <span className="-my-[0.14em] block overflow-hidden py-[0.14em]">
-              <Letters text="Always" className="hero-hl hl serif-accent bg-no-repeat pr-[0.08em] text-[0.96em] tracking-[-0.03em]" />
-              <Letters text=" BMSCE." />
+              <Letters text="Always" start={10} className="hero-hl hl serif-accent bg-no-repeat pr-[0.08em] text-[0.96em] tracking-[-0.03em]" />
+              <Letters text=" BMSCE." start={16} />
             </span>
           </h1>
           <p className="hero-fade mt-6 max-w-[34rem] text-lg leading-relaxed text-ink/75">
@@ -200,7 +197,7 @@ export default function HeroDesk({
             your class, join your city chapter, and leave something on the wall for whoever comes
             next.
           </p>
-          <div className="hero-fade mt-7 flex flex-wrap items-center gap-3">
+          <div className="hero-fade mt-7 flex flex-wrap items-center gap-3" style={{ ["--d" as string]: 1 }}>
             <Link href={cta.href} className="btn h-12 px-6 text-base">
               {cta.label}
               <Icon name="arrow" className="h-4 w-4" />
@@ -209,15 +206,28 @@ export default function HeroDesk({
               See The Wall
             </Link>
           </div>
-          <p className="hero-fade hand mt-7 -rotate-2 text-[1.55rem] text-forest" aria-hidden="true">
+          <p className="hero-fade hand mt-7 -rotate-2 text-[1.55rem] text-forest" style={{ ["--d" as string]: 2 }} aria-hidden="true">
             {live && !spun ? "grab the photos and spin them →" : "your class is in here somewhere →"}
           </p>
+          {/* The same photographs without any gestures: buttons to turn the
+              spiral, and the whole collection on The Wall. */}
+          <div className="hero-fade mt-3 flex flex-wrap items-center gap-2" style={{ ["--d" as string]: 2 }}>
+            <button type="button" onClick={() => turn(1)} aria-label="Turn the photographs left" className="flex h-11 w-11 items-center justify-center rounded-full border border-ink/25 hover:border-ink">
+              <Icon name="back" />
+            </button>
+            <button type="button" onClick={() => turn(-1)} aria-label="Turn the photographs right" className="flex h-11 w-11 items-center justify-center rounded-full border border-ink/25 hover:border-ink">
+              <Icon name="arrow" />
+            </button>
+            <Link href="/gallery" className="inline-flex min-h-11 items-center px-2 text-base font-semibold underline decoration-ink/30 underline-offset-4 hover:decoration-ink">
+              See all the photos
+            </Link>
+          </div>
         </div>
 
         {/* The 3D stage. */}
         <div
           ref={stage}
-          className={`hero-pre hero-stage relative mx-auto h-[min(26rem,78vw)] w-full max-w-[36rem] touch-pan-y select-none motion-ok:invisible motion-ok:[animation:hero-failsafe_0s_4s_forwards] lg:h-[min(34rem,74vh)] lg:max-w-none ${
+          className={`hero-stage relative mx-auto h-[min(26rem,78vw)] w-full max-w-[36rem] touch-pan-y select-none lg:h-[min(34rem,74vh)] lg:max-w-none ${
             live ? "cursor-grab active:cursor-grabbing" : ""
           }`}
         >

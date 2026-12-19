@@ -6,6 +6,7 @@ import Icon from "./v2/Icon";
 import ThemeToggle from "./v2/ThemeToggle";
 import { useAuth } from "./AuthProvider";
 import { useSiteFlags } from "./SiteFlags";
+import { chapters } from "@/data/chapters";
 
 const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
   {
@@ -14,6 +15,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
       { label: "Alumni Network", href: "/directory" },
       { label: "Chapters", href: "/chapters" },
       { label: "Events", href: "/events" },
+      { label: "Give back", href: "/give-back" },
     ],
   },
   {
@@ -59,7 +61,7 @@ export default function Footer() {
           <Link href="/faqs" className="hover:text-ink">FAQs</Link>
           <Link href="/privacy" className="hover:text-ink">Privacy</Link>
           <Link href="/terms" className="hover:text-ink">Terms</Link>
-          <ThemeToggle label className="inline-flex items-center gap-1.5 uppercase hover:text-ink [&>svg]:h-4 [&>svg]:w-4" />
+          <ThemeToggle label className="inline-flex min-h-11 items-center gap-1.5 hover:text-ink [&>svg]:h-4 [&>svg]:w-4" />
         </p>
       </footer>
     );
@@ -137,11 +139,8 @@ export default function Footer() {
   );
 }
 
-// Cities where BMSCE alumni live and meet, for the drifting band.
-const CITIES = [
-  "Bengaluru", "Pune", "Hyderabad", "Chennai", "Mumbai", "Delhi NCR",
-  "San Francisco Bay Area", "Seattle", "New York", "London", "Dubai", "Singapore", "Sydney", "Toronto",
-];
+// The chapters, for the drifting band: the same list as the Chapters page.
+const CITIES = chapters.map((c) => c.name);
 
 // The time on campus, in the college's own words. Rendered after mount so the
 // server and the browser never disagree about the minute.

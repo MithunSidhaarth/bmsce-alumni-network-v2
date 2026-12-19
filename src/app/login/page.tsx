@@ -8,9 +8,10 @@ import LoginPanel from "./LoginPanel";
 import NetworkPulse from "@/components/v2/NetworkPulse";
 import { Typewriter } from "@/components/v2/Typewriter";
 import { createClient } from "@/lib/supabase/server";
-import { safeNextPath } from "@/lib/nav";
+import { safeNextPath, signInError } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
 import { verificationGate } from "@/lib/verification";
+import { checkinEventTitle } from "@/lib/eventRedirect";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/login" },
@@ -20,11 +21,11 @@ export const metadata: Metadata = {
 };
 
 type Props = {
-  searchParams: Promise<{ as?: string; error?: string; next?: string }>;
+  searchParams: Promise<{ as?: string; error?: string; next?: string; reauth?: string }>;
 };
 
 export default async function LoginPage({ searchParams }: Props) {
-  const { as, error, next: nextParam } = await searchParams;
+  const { as, error, next: nextParam, reauth } = await searchParams;
   const isStudent = as === "student";
   // Where to land after signing in (e.g. "/chapters"). Sanitized to a same-origin
   // path; carried through the OAuth/email flows and the /auth/callback route.
@@ -35,6 +36,25 @@ export default async function LoginPage({ searchParams }: Props) {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+  // An admin who reached here because the Google-only rule turned them away
+  // stays on this screen, with the reason, so they can sign in with Google.
+  if (user && reauth === "google") {
+    return (
+      <>
+        <Nav />
+        <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center gap-5 px-6 py-24 text-center">
+          <p className="font-sans text-xs font-medium uppercase tracking-[0.28em] text-accent">Admin sign-in</p>
+          <h1 className="font-display text-3xl leading-tight text-ink">Admins must sign in with Google</h1>
+          <p className="font-sans text-sm leading-relaxed text-ink/75">
+            For security, the admin console is open only to admins signed in with their Google
+            account. Sign out and continue with the Google button to carry on.
+          </p>
+          <LoginPanel initialStudent={isStudent} next="/admin" error={null} />
+        </main>
+        <Footer />
+      </>
+    );
+  }
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
@@ -47,6 +67,8 @@ export default async function LoginPage({ searchParams }: Props) {
         : onboardingPath(null, next)
     );
   }
+
+  const checkinFor = await checkinEventTitle(next);
 
   return (
     <>
@@ -100,7 +122,7 @@ export default async function LoginPage({ searchParams }: Props) {
               </>
             }
           >
-            <LoginPanel initialStudent={isStudent} next={next} error={!!error} />
+            <LoginPanel initialStudent={isStudent} next={next} error={signInError(error)} checkinFor={checkinFor} />
           </AuthSplit>
         </section>
       </main>

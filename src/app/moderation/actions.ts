@@ -27,12 +27,13 @@ export async function reportContent(
 
   await rateLimit(supabase, `report:${user.id}`, 20, 3600);
 
-  const { error } = await supabase.from("reports").insert({
-    reporter_id: user.id,
-    target_type: targetType,
-    target_id: targetId,
-    reason: reason.trim() || null,
-    status: "open",
+  if (targetType === "message") throw fail("Report a message from the conversation itself.");
+  // The database builds the report (who it is about, nothing else taken from
+  // the browser) and refuses anyone who is not a verified member.
+  const { error } = await supabase.rpc("report_content", {
+    p_target_type: targetType,
+    p_target_id: targetId,
+    p_reason: reason,
   });
   if (error) throw fail(error.message);
   revalidatePath("/admin/reports");

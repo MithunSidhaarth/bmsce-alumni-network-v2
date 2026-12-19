@@ -1,7 +1,8 @@
 import { createClient } from "@/lib/supabase/server";
 
 // An .ics file for one event, so it can be added to any calendar app.
-// Events only store a start time, so the entry is given two hours.
+// It ends at the event's end time, else when attendance closes, else two
+// hours after it starts.
 
 const site = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -33,6 +34,14 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
   const { data: event } = await supabase.from("events").select("id, title, description, event_date, location").eq("id", id).maybeSingle();
   const start = event ? new Date(event.event_date) : null;
   if (!event || !start || isNaN(start.getTime())) return new Response("Not found", { status: 404 });
+  // Columns from migrations 0052 and 0059; each read alone so a missing one costs nothing.
+  const [{ data: e1 }, { data: e2 }] = await Promise.all([
+    supabase.from("events").select("checkin_closes_at").eq("id", id).maybeSingle<{ checkin_closes_at: string | null }>(),
+    supabase.from("events").select("ends_at").eq("id", id).maybeSingle<{ ends_at: string | null }>(),
+  ]);
+  const endIso = e2?.ends_at ?? e1?.checkin_closes_at ?? null;
+  const endMs = endIso ? new Date(endIso).getTime() : NaN;
+  const finish = !isNaN(endMs) && endMs > start.getTime() ? new Date(endMs) : new Date(start.getTime() + 2 * 3600e3);
 
   const lines = [
     "BEGIN:VCALENDAR",
@@ -44,7 +53,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     `UID:${event.id}@bmsce-alumni-network`,
     `DTSTAMP:${stamp(new Date())}`,
     `DTSTART:${stamp(start)}`,
-    `DTEND:${stamp(new Date(start.getTime() + 2 * 3600e3))}`,
+    `DTEND:${stamp(finish)}`,
     `SUMMARY:${esc(event.title)}`,
     ...(event.location ? [`LOCATION:${esc(event.location)}`] : []),
     ...(event.description ? [`DESCRIPTION:${esc(event.description.slice(0, 1500))}`] : []),

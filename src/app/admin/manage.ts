@@ -41,6 +41,11 @@ const must = (v: string, label: string) => {
 const check = (error: { message: string } | null) => {
   if (error) throw fail(error.message);
 };
+/** A write that Row Level Security silently skipped returns no rows: say so. */
+const changed = (res: { data: unknown[] | null; error: { message: string } | null }, what = "Nothing was changed") => {
+  check(res.error);
+  if (!res.data?.length) throw fail(`${what}. It may have been removed, or you may no longer have access. Reload the page.`);
+};
 const url = (d: FormData, k: string, label: string) => {
   const raw = str(d, k);
   if (!raw) return null;
@@ -55,10 +60,38 @@ export async function setMemberRole(_: ActionState, d: FormData) {
   return admin(async ({ supabase, userId }) => {
     const id = must(str(d, "id"), "Member");
     const role = str(d, "role") === "admin" ? "admin" : "member";
-    if (id === userId && role !== "admin") throw fail("You cannot remove your own admin role.");
-    check((await supabase.from("profiles").update({ role }).eq("id", id)).error);
+    if (id === userId && role !== "admin") throw fail("You cannot remove your own admin role. Ask another admin to do it.");
+    const { data: target, error: readErr } = await supabase
+      .from("profiles")
+      .select("role, banned_at, suspended_at")
+      .eq("id", id)
+      .single();
+    check(readErr);
+    if (role === "admin" && (target?.banned_at || target?.suspended_at)) {
+      throw fail("Restore this account before making it an admin.");
+    }
+    if (role !== "admin" && target?.role === "admin") {
+      const { count } = await supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "admin")
+        .is("suspended_at", null)
+        .neq("id", id);
+      if (!count) throw fail("This is the last admin. Make someone else an admin first.");
+    }
+    changed(await supabase.from("profiles").update({ role }).eq("id", id).select("id"));
     await logAdminAction(supabase, `member.role:${role}`, id);
     return role === "admin" ? "Now an admin." : "Admin role removed.";
+  });
+}
+
+/** Give or take the verifier role (0062). Logged by the database. */
+export async function setMemberVerifier(_: ActionState, d: FormData) {
+  return admin(async ({ supabase }) => {
+    const id = must(str(d, "id"), "Member");
+    const on = str(d, "on") === "1";
+    check((await supabase.rpc("admin_set_verifier", { p_profile: id, p_on: on })).error);
+    return on ? "Now a verifier: they can use the verification queue and view event attendance." : "Verifier role removed.";
   });
 }
 
@@ -67,13 +100,12 @@ export async function setMemberSuspended(_: ActionState, d: FormData) {
     const id = must(str(d, "id"), "Member");
     const suspend = str(d, "suspend") === "1";
     if (id === userId) throw fail("You cannot suspend yourself.");
-    check(
-      (
-        await supabase
-          .from("profiles")
-          .update({ suspended_at: suspend ? new Date().toISOString() : null, suspended_reason: suspend ? opt(d, "reason") : null })
-          .eq("id", id)
-      ).error
+    changed(
+      await supabase
+        .from("profiles")
+        .update({ suspended_at: suspend ? new Date().toISOString() : null, suspended_reason: suspend ? opt(d, "reason") : null })
+        .eq("id", id)
+        .select("id")
     );
     await logAdminAction(supabase, suspend ? "member.suspend" : "member.restore", id);
     return suspend ? "Account suspended. They can sign in but cannot post, message or use admin tools." : "Account restored.";
@@ -86,17 +118,16 @@ async function applyBan(supabase: SupabaseClient, id: string, ban: boolean, reas
   check(readErr);
   if (ban && target?.role === "admin") throw fail("Remove this member's admin role before banning them.");
   const now = new Date().toISOString();
-  check(
-    (
-      await supabase
-        .from("profiles")
-        .update(
-          ban
-            ? { banned_at: now, banned_reason: reason, suspended_at: now, suspended_reason: reason }
-            : { banned_at: null, banned_reason: null, suspended_at: null, suspended_reason: null }
-        )
-        .eq("id", id)
-    ).error
+  changed(
+    await supabase
+      .from("profiles")
+      .update(
+        ban
+          ? { banned_at: now, banned_reason: reason, suspended_at: now, suspended_reason: reason }
+          : { banned_at: null, banned_reason: null, suspended_at: null, suspended_reason: null }
+      )
+      .eq("id", id)
+      .select("id")
   );
   await logAdminAction(supabase, ban ? "member.ban" : "member.unban", id);
 }
@@ -135,13 +166,13 @@ async function reportSubject(
   }
 }
 
-/** Close a report with one outcome: dismiss, no action, warn, suspend or ban. */
+/** Close a report with one outcome: dismiss, no action, hide the content, warn, suspend or ban. */
 export async function resolveReport(_: ActionState, d: FormData) {
   return admin(async ({ supabase, userId }) => {
     const id = must(str(d, "id"), "Report");
     const action = str(d, "action");
     const note = opt(d, "note");
-    if (!["dismissed", "no_action", "warned", "suspended", "banned"].includes(action)) throw fail("Choose an outcome.");
+    if (!["dismissed", "no_action", "content_hidden", "warned", "suspended", "banned"].includes(action)) throw fail("Choose an outcome.");
 
     const { data: report, error } = await supabase
       .from("reports")
@@ -152,7 +183,16 @@ export async function resolveReport(_: ActionState, d: FormData) {
     if (report?.status !== "open") throw fail("This report is already closed.");
 
     let done = "Report closed.";
-    if (action === "warned" || action === "suspended" || action === "banned") {
+    if (action === "content_hidden") {
+      const table = report?.target_type === "post" ? "posts" : report?.target_type === "comment" ? "post_comments" : null;
+      if (!table) throw fail("Only posts and replies can be hidden from here.");
+      changed(
+        await supabase.from(table).update({ is_hidden: true }).eq("id", report.target_id).select("id"),
+        "The content could not be hidden"
+      );
+      await logAdminAction(supabase, `${report.target_type}.hide`, report.target_id, { report: id });
+      done = "Hidden from members and report closed.";
+    } else if (action === "warned" || action === "suspended" || action === "banned") {
       const subject = await reportSubject(supabase, report);
       if (!subject) throw fail("The reported member could not be found. Their content may have been deleted.");
       if (subject === userId) throw fail("You cannot act on your own account.");
@@ -162,7 +202,7 @@ export async function resolveReport(_: ActionState, d: FormData) {
         done = "Warning sent and report closed.";
       } else if (action === "suspended") {
         const now = new Date().toISOString();
-        check((await supabase.from("profiles").update({ suspended_at: now, suspended_reason: note }).eq("id", subject)).error);
+        changed(await supabase.from("profiles").update({ suspended_at: now, suspended_reason: note }).eq("id", subject).select("id"));
         await logAdminAction(supabase, "member.suspend", subject);
         done = "Account suspended and report closed.";
       } else {
@@ -171,23 +211,22 @@ export async function resolveReport(_: ActionState, d: FormData) {
       }
     }
 
-    check(
-      (
-        await supabase
-          .from("reports")
-          .update({
-            status: action === "dismissed" ? "dismissed" : "resolved",
-            resolution: action,
-            resolution_note: note,
-            resolved_by: userId,
-            resolved_at: new Date().toISOString(),
-          })
-          .eq("id", id)
-      ).error
+    changed(
+      await supabase
+        .from("reports")
+        .update({
+          status: action === "dismissed" ? "dismissed" : "resolved",
+          resolution: action,
+          resolution_note: note,
+          resolved_by: userId,
+          resolved_at: new Date().toISOString(),
+        })
+        .eq("id", id)
+        .select("id")
     );
     await logAdminAction(supabase, `report.${action}`, id);
     return done;
-  }, ["/admin/reports", "/admin/members"]);
+  }, ["/admin/reports", "/admin/members", "/admin/moderation"]);
 }
 
 export async function updateMemberDetails(_: ActionState, d: FormData) {
@@ -195,20 +234,19 @@ export async function updateMemberDetails(_: ActionState, d: FormData) {
     const id = must(str(d, "id"), "Member");
     const year = str(d, "graduation_year");
     if (year && !/^(19|20)\d\d$/.test(year)) throw fail("Graduation year must be a four-digit year.");
-    check(
-      (
-        await supabase
-          .from("profiles")
-          .update({
-            full_name: must(str(d, "full_name"), "Name"),
-            graduation_year: year ? Number(year) : null,
-            branch: opt(d, "branch"),
-            current_city: opt(d, "current_city"),
-            company: opt(d, "company"),
-            job_title: opt(d, "job_title"),
-          })
-          .eq("id", id)
-      ).error
+    changed(
+      await supabase
+        .from("profiles")
+        .update({
+          full_name: must(str(d, "full_name"), "Name"),
+          graduation_year: year ? Number(year) : null,
+          branch: opt(d, "branch"),
+          current_city: opt(d, "current_city"),
+          company: opt(d, "company"),
+          job_title: opt(d, "job_title"),
+        })
+        .eq("id", id)
+        .select("id")
     );
     await logAdminAction(supabase, "member.edit", id);
     return "Details updated.";
@@ -253,6 +291,7 @@ export async function runLifecycleNow() {
   return admin(async ({ supabase }) => {
     const { data, error } = await supabase.rpc("run_membership_lifecycle");
     check(error);
+    await logAdminAction(supabase, "lifecycle.run", null, { graduated: data });
     if (data === -1) throw fail("The job failed. See the run history below.");
     return data === 0 ? "Ran. Nobody was due today." : `Ran. ${data} member${data === 1 ? "" : "s"} moved to alumni.`;
   });
@@ -401,6 +440,7 @@ export async function addManualNotice(_: ActionState, d: FormData) {
         })
       ).error
     );
+    await logAdminAction(supabase, "notice.create", title ?? null);
     return "Pinned to The Wall.";
   }, ["/noticeboard"]);
 }
@@ -408,8 +448,8 @@ export async function addManualNotice(_: ActionState, d: FormData) {
 export async function saveWallSettings(_: ActionState, d: FormData) {
   return admin(async ({ supabase }) => {
     const sources = ["instagram", "post", "event", "photo", "manual"].filter((s) => bool(d, `src_${s}`));
-    check(
-      (await supabase.from("site_settings").update({ notice_sources: sources, ig_auto_publish: bool(d, "ig_auto_publish") }).eq("id", 1)).error
+    changed(
+      await supabase.from("site_settings").update({ notice_sources: sources, ig_auto_publish: bool(d, "ig_auto_publish") }).eq("id", 1).select("id")
     );
     await logAdminAction(supabase, "notice.settings", sources.join(","));
     return "Wall settings saved.";
@@ -451,7 +491,8 @@ export async function saveInstagramHandle(_: ActionState, d: FormData) {
   return admin(async ({ supabase }) => {
     const handle = str(d, "handle").replace(/^@/, "");
     if (!/^[A-Za-z0-9._]{1,30}$/.test(handle)) throw fail("Enter the account's username, without the link.");
-    check((await supabase.from("site_settings").update({ ig_handle: handle }).eq("id", 1)).error);
+    changed(await supabase.from("site_settings").update({ ig_handle: handle }).eq("id", 1).select("id"));
+    await logAdminAction(supabase, "instagram.handle", handle);
     return "Account name saved.";
   }, ["/noticeboard"]);
 }
@@ -540,13 +581,18 @@ export async function deleteArticle(_: ActionState, d: FormData) {
 
 // ---------------------------------------------------------------- digests --
 
+/**
+ * Save a digest as a draft, schedule it, or save and send it now. "Send now"
+ * saves what is in the form first, so edits are never left behind.
+ */
 export async function saveDigest(_: ActionState, d: FormData) {
   return admin(async ({ supabase, userId }) => {
     const id = opt(d, "id");
+    const intent = ["draft", "schedule", "send"].includes(str(d, "intent")) ? str(d, "intent") : "draft";
     const article_ids = d.getAll("article_ids").map(String).filter((v) => /^[0-9a-f-]{36}$/i.test(v));
     if (article_ids.length === 0) throw fail("Pick at least one published article.");
     const when = str(d, "scheduled_at");
-    const schedule = str(d, "intent") === "schedule";
+    const schedule = intent === "schedule";
     if (schedule && !when) throw fail("Choose a date and time to schedule it.");
     // The form's date-time is India Standard Time.
     const scheduled_at = schedule ? new Date(`${when}:00+05:30`).toISOString() : null;
@@ -559,35 +605,47 @@ export async function saveDigest(_: ActionState, d: FormData) {
       status: schedule ? "scheduled" : "draft",
       scheduled_at,
     };
-    check(
-      id
-        ? (await supabase.from("newsletter_digests").update(row).eq("id", id).in("status", ["draft", "scheduled", "failed"])).error
-        : (await supabase.from("newsletter_digests").insert({ ...row, created_by: userId })).error
-    );
-    return schedule ? "Scheduled. It goes out on the next daily run after that time." : "Draft saved.";
-  });
-}
+    let digestId = id;
+    if (id) {
+      changed(
+        await supabase.from("newsletter_digests").update(row).eq("id", id).in("status", ["draft", "scheduled", "failed"]).select("id"),
+        "The digest was not saved: it is already sending or sent"
+      );
+    } else {
+      const { data, error } = await supabase.from("newsletter_digests").insert({ ...row, created_by: userId }).select("id").single();
+      check(error);
+      digestId = (data?.id as string | undefined) ?? null;
+    }
+    await logAdminAction(supabase, `digest.${id ? "edit" : "create"}:${intent}`, digestId);
 
-export async function sendDigestNow(_: ActionState, d: FormData) {
-  return admin(async ({ supabase }) => {
-    const id = must(str(d, "id"), "Digest");
-    const r = await sendDigest(supabase, { secret: null, digestId: id });
-    await logAdminAction(supabase, "digest.send", id);
-    if (!r.sent) throw fail(r.reason);
-    return `Sent to ${r.delivered} subscriber${r.delivered === 1 ? "" : "s"}${r.failed ? `, ${r.failed} failed` : ""}.`;
+    if (intent !== "send") {
+      return schedule ? "Scheduled. It goes out on the next daily run after that time." : "Draft saved.";
+    }
+    if (!digestId) throw fail("The digest was saved but could not be sent. Open it and try again.");
+    const r = await sendDigest(supabase, { secret: null, digestId });
+    await logAdminAction(supabase, "digest.send", digestId, r.sent ? { delivered: r.delivered, failed: r.failed } : { error: r.reason });
+    if (!r.sent) throw fail(`Saved, but not sent: ${r.reason}`);
+    return `Saved and sent to ${r.delivered} subscriber${r.delivered === 1 ? "" : "s"}${r.failed ? `, ${r.failed} failed` : ""}.`;
   });
 }
 
 export async function deleteDigest(_: ActionState, d: FormData) {
   return admin(async ({ supabase }) => {
-    check((await supabase.from("newsletter_digests").delete().eq("id", must(str(d, "id"), "Digest")).neq("status", "sending")).error);
+    const id = must(str(d, "id"), "Digest");
+    changed(
+      await supabase.from("newsletter_digests").delete().eq("id", id).neq("status", "sending").select("id"),
+      "The digest was not deleted: it may be sending right now"
+    );
+    await logAdminAction(supabase, "digest.delete", id);
     return "Deleted.";
   });
 }
 
 export async function removeSubscriber(_: ActionState, d: FormData) {
   return admin(async ({ supabase }) => {
-    check((await supabase.from("newsletter_subscribers").delete().eq("id", must(str(d, "id"), "Subscriber"))).error);
+    const id = must(str(d, "id"), "Subscriber");
+    changed(await supabase.from("newsletter_subscribers").delete().eq("id", id).select("id"));
+    await logAdminAction(supabase, "subscriber.delete", id);
     return "Subscriber removed.";
   });
 }

@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/client";
 import { safeUrl } from "@/lib/url";
 import type { Newsletter } from "@/lib/types";
 import { said } from "@/lib/fail";
+import { useConfirm } from "@/components/admin/ConfirmDialog";
 
 const FIELD =
   "w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-3 font-sans text-sm text-ink placeholder:text-ink/70 transition-colors focus:border-gold focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
@@ -35,6 +36,8 @@ export default function NewsletterAdmin({
   const [busy, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [ok, setOk] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const { confirm, dialog } = useConfirm();
 
   const onPdf = (e: ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0] ?? null;
@@ -100,12 +103,20 @@ export default function NewsletterAdmin({
     });
   };
 
-  const remove = (id: string) => {
+  const remove = async (n: Newsletter) => {
+    const yes = await confirm({
+      title: `Delete ${n.title || `the ${n.year} newsletter`}?`,
+      body: "It is removed from the archive and the PDF file is deleted, so old links to it stop working. This cannot be undone.",
+      confirmLabel: "Delete newsletter",
+      tone: "danger",
+    });
+    if (!yes) return;
+    setListError(null);
     startTransition(async () => {
       try {
-        await deleteNewsletter(id);
+        await deleteNewsletter(n.id);
       } catch (err) {
-        setError(said(err) ?? "Could not delete.");
+        setListError(said(err) ?? "Could not delete that newsletter. Try again.");
       }
     });
   };
@@ -159,9 +170,9 @@ export default function NewsletterAdmin({
           )}
         </label>
 
-        {error && <p className="font-sans text-sm text-oxblood">{error}</p>}
+        {error && <p role="alert" className="font-sans text-sm font-semibold text-pin">{error}</p>}
         {ok && (
-          <p className="font-sans text-sm text-oxblood">Newsletter added ✓</p>
+          <p role="status" className="font-sans text-sm font-semibold text-forest">Newsletter added.</p>
         )}
 
         <button
@@ -176,6 +187,11 @@ export default function NewsletterAdmin({
       {existing.length > 0 && (
         <div>
           <h2 className="font-display text-2xl text-ink">In the archive</h2>
+          {listError && (
+            <p role="alert" className="mt-2 text-sm font-semibold text-pin">
+              {listError}
+            </p>
+          )}
           <ul className="mt-5 flex flex-col gap-3">
             {existing.map((n) => {
               const pdfHref = safeUrl(n.pdf_url);
@@ -206,7 +222,7 @@ export default function NewsletterAdmin({
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => remove(n.id)}
+                  onClick={() => remove(n)}
                   className="shrink-0 rounded-sm border border-gold/50 px-3 py-1.5 font-sans text-xs font-medium uppercase tracking-[0.12em] text-ink/70 transition-colors hover:border-oxblood hover:text-oxblood disabled:opacity-60"
                 >
                   Delete
@@ -217,6 +233,7 @@ export default function NewsletterAdmin({
           </ul>
         </div>
       )}
+      {dialog}
     </div>
   );
 }

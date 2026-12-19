@@ -110,6 +110,12 @@ function get(target: Target, timeoutMs: number): Promise<{ status: number; locat
     );
     req.on("timeout", () => req.destroy(new Error("timeout")));
     req.on("error", reject);
+    // `timeout` above only fires when the socket sits idle; a server that
+    // trickles a byte every couple of seconds would never trip it. This hard
+    // deadline bounds the whole request, headers and body together. Destroying
+    // the request ends the response too, so `done` resolves with what arrived.
+    const hardStop = setTimeout(() => req.destroy(new Error("deadline")), Math.max(1, timeoutMs));
+    req.on("close", () => clearTimeout(hardStop));
   });
 }
 
@@ -146,13 +152,32 @@ export function parsePreview(html: string, url: string): LinkPreview | null {
   };
 }
 
+/** Resolve to null if the promise hasn't settled by the deadline (e.g. slow DNS). */
+function withDeadline<T>(p: Promise<T | null>, deadline: number): Promise<T | null> {
+  const left = deadline - Date.now();
+  if (left <= 0) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const t = setTimeout(() => resolve(null), left);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      () => {
+        clearTimeout(t);
+        resolve(null);
+      }
+    );
+  });
+}
+
 /** A preview for the link, or null (unsafe, slow, not a web page, no title). Never throws. */
 export async function fetchLinkPreview(raw: string): Promise<LinkPreview | null> {
   const deadline = Date.now() + 3500;
   try {
     let next = raw;
     for (let hop = 0; hop < 4; hop++) {
-      const target = await safeTarget(next);
+      const target = await withDeadline(safeTarget(next), deadline);
       const left = deadline - Date.now();
       if (!target || left < 200) return null;
       const res = await get(target, left);

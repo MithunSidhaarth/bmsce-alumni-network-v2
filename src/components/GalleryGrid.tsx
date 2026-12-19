@@ -5,7 +5,7 @@ import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import GalleryLightbox from "./GalleryLightbox";
 import type { GalleryPhoto } from "@/lib/types";
-import { GALLERY_PAGE_SIZE } from "@/lib/gallery";
+import { GALLERY_PAGE_SIZE, GALLERY_SELECT, GALLERY_SELECT_PLAIN, photoYearLabel, withYear, type GalleryRow } from "@/lib/gallery";
 
 export default function GalleryGrid({
   initialPhotos,
@@ -32,17 +32,17 @@ export default function GalleryGrid({
     const supabase = createClient();
     const from = photos.length;
     const to = from + GALLERY_PAGE_SIZE - 1;
-    let query = supabase
-      .from("gallery_photos")
-      .select("id, image_url, thumbnail_url, caption, uploaded_by, uploaded_at");
-    if (adminOnly) query = query.eq("source", "admin");
-    const { data, error } = await query
-      .order("uploaded_at", { ascending: false })
-      .range(from, to)
-      .returns<GalleryPhoto[]>();
+    const fetchPage = (select: string) => {
+      let query = supabase.from("gallery_photos").select(select);
+      if (adminOnly) query = query.eq("source", "admin");
+      return query.order("uploaded_at", { ascending: false }).range(from, to).returns<GalleryRow[]>();
+    };
+    let { data, error } = await fetchPage(GALLERY_SELECT);
+    // Without the event join (for example if events are not readable), still show the photos.
+    if (error) ({ data, error } = await fetchPage(GALLERY_SELECT_PLAIN));
     if (error) console.error("gallery_photos fetch failed:", error.message);
 
-    const batch = data ?? [];
+    const batch: GalleryPhoto[] = withYear(data ?? []);
     setPhotos((cur) => [...cur, ...batch]);
     setHasMore(batch.length === GALLERY_PAGE_SIZE);
     setLoadingMore(false);
@@ -94,7 +94,9 @@ export default function GalleryGrid({
               type="button"
               onClick={() => setOpenIndex(i)}
               aria-label={
-                photo.caption ? `Open photo: ${photo.caption}` : "Open photo"
+                photo.caption
+                  ? `Open photo: ${photo.caption}${photoYearLabel(photo) ? `, ${photoYearLabel(photo)}` : ""}`
+                  : "Open photo"
               }
               style={{ animationDelay: `${(i % 12) * 45}ms` }}
               className={`group relative motion-ok:animate-fade-up overflow-hidden rounded-xl bg-ivory-dim ${
@@ -117,18 +119,22 @@ export default function GalleryGrid({
               />
               {/* The caption reveals on hover/focus so the mosaic stays clean
                   at rest. Big tiles on touch screens (no hover) keep theirs
-                  showing. No date: uploaded_at is when a photo was added, not
-                  when it was taken, which reads wrong on archive photos. */}
-              {photo.caption && (
+                  showing. The only date shown is the year of the photo's
+                  event, when it has one: uploaded_at is when a photo was
+                  added, not when it was taken. */}
+              {(photo.caption || photoYearLabel(photo)) && (
                 <div
                   aria-hidden="true"
                   className={`absolute inset-0 flex flex-col justify-end bg-gradient-to-t from-brand-ink/85 via-brand-ink/10 to-transparent p-3 opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100 md:p-4 ${
                     big ? "[@media(hover:none)]:opacity-100" : ""
                   }`}
                 >
-                  <p className={`line-clamp-2 font-display italic leading-snug text-white ${big ? "text-base md:text-lg" : "text-sm"}`}>
-                    {photo.caption}
-                  </p>
+                  {photoYearLabel(photo) && <p className="label-mono text-white">{photoYearLabel(photo)}</p>}
+                  {photo.caption && (
+                    <p className={`line-clamp-2 font-display italic leading-snug text-white ${big ? "text-base md:text-lg" : "text-sm"}`}>
+                      {photo.caption}
+                    </p>
+                  )}
                 </div>
               )}
             </button>

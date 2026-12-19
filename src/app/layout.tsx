@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import {
   Bricolage_Grotesque,
   Caveat,
@@ -78,7 +78,7 @@ export const metadata: Metadata = {
   // Removing the tag un-verifies the property, so it stays put.
   verification: { google: "lbo3KpupTy8Nn0ABilA0jiqPnhnAtZoJBHBgZcIkbJ4" },
   applicationName: "BMSCE Alumni Network",
-  // The favicon and touch icon are the gear mark: app/icon.png and app/apple-icon.png.
+  // The favicon and touch icon are the BMSCE Alumni Network logo: app/icon.png and app/apple-icon.png.
   appleWebApp: { capable: true, title: "BMSCE Alumni", statusBarStyle: "default" },
   openGraph: {
     title: "BMSCE Alumni Network: Once BMSCE. Always BMSCE.",
@@ -94,11 +94,33 @@ export const metadata: Metadata = {
   },
 };
 
-export const viewport: Viewport = {
-  themeColor: "#ffffff",
-  width: "device-width",
-  initialScale: 1,
-};
+// The browser bar takes the page colour: white by day, Ink at night. With no
+// saved choice it follows the device (see THEME_SCRIPT below).
+const DAY_BAR = "#ffffff";
+const NIGHT_BAR = "#212529";
+
+export async function generateViewport(): Promise<Viewport> {
+  const theme = (await cookies()).get("theme")?.value;
+  return {
+    themeColor:
+      theme === "night"
+        ? NIGHT_BAR
+        : theme === "day"
+          ? DAY_BAR
+          : [
+              { media: "(prefers-color-scheme: light)", color: DAY_BAR },
+              { media: "(prefers-color-scheme: dark)", color: NIGHT_BAR },
+            ],
+    width: "device-width",
+    initialScale: 1,
+  };
+}
+
+// Runs before the first paint. With no saved choice, a device set to dark
+// gets the night theme straight away (and keeps following the device), so
+// nothing flashes white first. A saved choice is already on <html> from the
+// server and is left alone.
+const THEME_SCRIPT = `(function(){try{if(/(?:^|; )theme=(day|night)/.test(document.cookie))return;var m=window.matchMedia("(prefers-color-scheme: dark)");var d=document.documentElement;var set=function(){if(/(?:^|; )theme=(day|night)/.test(document.cookie))return;if(m.matches)d.dataset.theme="night";else delete d.dataset.theme;};set();m.addEventListener("change",set);}catch(e){}})();`;
 
 export default async function RootLayout({
   children,
@@ -109,14 +131,20 @@ export default async function RootLayout({
   const inApp = Boolean(user && me?.onboarded && !me.banned_at);
   // Day or night, as the visitor last chose (see components/v2/ThemeToggle).
   const night = (await cookies()).get("theme")?.value === "night";
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
     <html
       lang="en"
       data-auth={inApp ? "in" : "out"}
       data-theme={night ? "night" : undefined}
+      // The theme script may set data-theme before React loads.
+      suppressHydrationWarning
       className={`${bricolage.variable} ${hanken.variable} ${fraunces.variable} ${caveat.variable} ${dmMono.variable} ${kannada.variable}`}
     >
+      <head>
+        <script nonce={nonce} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body>
         {/* One Organization and one WebSite, for every page in the site. */}
         <JsonLd data={[organizationLd(), websiteLd()]} />

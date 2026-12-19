@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { joinChapter, leaveChapter, removeMember, reviewMember } from "@/app/chapters/actions";
 import { said } from "@/lib/fail";
+import { friendlyMessage } from "@/lib/dbError";
+import { useConfirm } from "./ConfirmDialog";
 
 /** Join, request, leave: the membership control in a chapter's header. */
 export default function ChapterControls({
@@ -27,6 +29,7 @@ export default function ChapterControls({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [dialog, ask] = useConfirm();
 
   const run = (fn: () => Promise<unknown>) =>
     start(async () => {
@@ -35,9 +38,18 @@ export default function ChapterControls({
         await fn();
         router.refresh();
       } catch (e) {
-        setError(said(e) ?? "Something went wrong.");
+        setError(friendlyMessage(said(e), "Something went wrong. Try again."));
       }
     });
+
+  const leave = async () => {
+    const { ok } = await ask({
+      title: "Leave this chapter?",
+      body: "You can join again later. If you are its only lead, tell the admins so join requests still get answered.",
+      confirmLabel: "Leave chapter",
+    });
+    if (ok) run(() => leaveChapter(chapterId, slug));
+  };
 
   if (!signedIn) {
     return (
@@ -74,8 +86,8 @@ export default function ChapterControls({
           <button
             type="button"
             disabled={pending}
-            onClick={() => window.confirm("Leave this chapter?") && run(() => leaveChapter(chapterId, slug))}
-            className="text-sm font-semibold text-ivory/75 underline underline-offset-4 hover:text-ivory"
+            onClick={leave}
+            className="min-h-11 text-sm font-semibold text-ivory/80 underline underline-offset-4 hover:text-ivory"
           >
             Leave
           </button>
@@ -86,6 +98,7 @@ export default function ChapterControls({
           {error}
         </p>
       )}
+      {dialog}
     </div>
   );
 }
@@ -104,36 +117,53 @@ export function MemberReview({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const run = (fn: () => Promise<unknown>) =>
+  const [status, setStatus] = useState<{ ok?: string; error?: string }>({});
+  const [dialog, ask] = useConfirm();
+  const run = (fn: () => Promise<unknown>, done?: string) =>
     start(async () => {
+      setStatus({});
       try {
         await fn();
+        if (done) setStatus({ ok: done });
         router.refresh();
       } catch (e) {
-        window.alert(said(e) ?? "Something went wrong.");
+        setStatus({ error: friendlyMessage(said(e), "Something went wrong. Try again.") });
       }
     });
+  const note = (
+    <span role="status" className={`text-sm ${status.error ? "text-pin" : "text-ink/75"}`}>
+      {status.error ?? status.ok}
+    </span>
+  );
 
   if (mode === "pending") {
     return (
-      <span className="flex gap-2">
+      <span className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={pending} onClick={() => run(() => reviewMember(chapterId, slug, profileId, true))} className="btn btn-sm">
           Approve
         </button>
-        <button type="button" disabled={pending} onClick={() => run(() => reviewMember(chapterId, slug, profileId, false))} className="btn btn-ghost btn-sm">
+        <button type="button" disabled={pending} onClick={() => run(() => reviewMember(chapterId, slug, profileId, false), "Declined")} className="btn btn-ghost btn-sm">
           Decline
         </button>
+        {note}
       </span>
     );
   }
   return (
-    <button
-      type="button"
-      disabled={pending}
-      onClick={() => window.confirm("Remove this member from the chapter?") && run(() => removeMember(chapterId, slug, profileId))}
-      className="text-xs font-semibold text-ink/70 hover:text-pin"
-    >
-      Remove
-    </button>
+    <span className="flex flex-wrap items-center gap-2">
+      <button
+        type="button"
+        disabled={pending}
+        onClick={async () => {
+          const { ok } = await ask({ title: "Remove this member from the chapter?", body: "They can ask to join again later.", confirmLabel: "Remove", danger: true });
+          if (ok) run(() => removeMember(chapterId, slug, profileId), "Removed");
+        }}
+        className="min-h-11 text-sm font-semibold text-ink/75 hover:text-pin"
+      >
+        Remove
+      </button>
+      {note}
+      {dialog}
+    </span>
   );
 }

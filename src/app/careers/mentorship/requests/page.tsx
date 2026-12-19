@@ -89,7 +89,7 @@ export default async function MentorshipRequestsPage() {
   if (otherIds.length) {
     const [{ data: people }, { data: contacts }] = await Promise.all([
       supabase
-        .from("profiles")
+        .from("member_directory")
         .select(
           "id, full_name, branch, graduation_year, user_type, job_title, company, photo_url, linkedin_url"
         )

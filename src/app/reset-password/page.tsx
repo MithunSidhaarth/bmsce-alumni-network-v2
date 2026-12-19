@@ -3,6 +3,7 @@ import Link from "next/link";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
+import { safeNextPath } from "@/lib/nav";
 import NewPasswordForm from "./NewPasswordForm";
 
 export const metadata: Metadata = {
@@ -14,7 +15,13 @@ export const dynamic = "force-dynamic";
 // Reached from the "reset your password" email: /auth/callback exchanges the
 // link's code for a session and sends the member here. Signed-in members can
 // also open it directly to change their password.
-export default async function ResetPasswordPage() {
+export default async function ResetPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ next?: string }>;
+}) {
+  // Where the member was going before "Forgot password?" (e.g. a QR check-in).
+  const next = safeNextPath((await searchParams).next);
   const supabase = await createClient();
   const {
     data: { user },
@@ -35,7 +42,7 @@ export default async function ResetPasswordPage() {
               <p className="mt-3 text-sm text-ink/70">
                 For <span className="font-semibold text-ink">{user.email}</span>. You will stay signed in on this device.
               </p>
-              <NewPasswordForm />
+              <NewPasswordForm next={next} />
             </div>
           ) : (
             <div className="sheet relative px-6 pb-8 pt-10 text-center sm:px-8">
@@ -45,7 +52,7 @@ export default async function ResetPasswordPage() {
                 Reset links work once, for about an hour, and only in the browser where you asked for them. Ask for a new one
                 from the sign-in page.
               </p>
-              <Link href="/login" className="btn mt-7">
+              <Link href={next === "/" ? "/login" : `/login?next=${encodeURIComponent(next)}`} className="btn mt-7">
                 Back to sign in
               </Link>
             </div>

@@ -10,10 +10,11 @@ import { flushPush } from "@/app/push/actions";
 import { reportContent, reportMessage } from "@/app/moderation/actions";
 import { clockTime, dayKey, longDate } from "@/lib/format";
 import Avatar from "../Avatar";
-import ShareButton from "@/components/ShareButton";
 import Icon from "../Icon";
 import { OnlineDot, useOnline } from "../Presence";
 import { said } from "@/lib/fail";
+import { friendlyMessage } from "@/lib/dbError";
+import { useConfirm } from "../ConfirmDialog";
 
 export type Message = {
   id: number;
@@ -65,6 +66,7 @@ export default function Thread({
   const [live, setLive] = useState<"connecting" | "live" | "down">("connecting");
   const [menu, setMenu] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [confirmDialog, askConfirm] = useConfirm();
   const scroller = useRef<HTMLDivElement | null>(null);
   const stickToBottom = useRef(true);
   const [typing, setTyping] = useState(false);
@@ -227,13 +229,17 @@ export default function Thread({
     setMessages((all) =>
       all.map((x) => (x.key === draft.key ? (error || !data ? { ...x, state: "failed" } : (data as Message)) : x))
     );
-    if (error) setNotice(error.message);
-    else flushPush().catch(() => undefined);
+    if (error) {
+      setNotice(friendlyMessage(error.message, "That message could not be sent. Try again."));
+      // RLS refuses once the other member has blocked you: pick up the
+      // blocked footer instead of leaving the composer open.
+      if (error.code === "42501" || /row-level security/i.test(error.message)) router.refresh();
+    } else flushPush().catch(() => undefined);
   };
 
   const send = () => {
     const body = text.trim();
-    if (!body || blocked) return;
+    if (!body || blocked || !online) return;
     const draft: Draft = {
       id: -Date.now(),
       key: crypto.randomUUID(),
@@ -303,12 +309,20 @@ export default function Thread({
                 className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-sm hover:bg-ink/[0.06]"
                 onClick={async () => {
                   setMenu(false);
-                  if (!blockedByMe && !window.confirm(`Block ${other.full_name ?? "this member"}? Neither of you will be able to send messages here.`)) return;
+                  if (!blockedByMe) {
+                    const { ok } = await askConfirm({
+                      title: `Block ${other.full_name ?? "this member"}?`,
+                      body: "Neither of you will be able to send messages here. You can unblock later.",
+                      confirmLabel: "Block",
+                      danger: true,
+                    });
+                    if (!ok) return;
+                  }
                   try {
                     await blockMember(other.id, !blockedByMe);
                     router.refresh();
                   } catch (e) {
-                    setNotice(said(e) ?? "Could not update the block.");
+                    setNotice(friendlyMessage(said(e), "Could not update the block."));
                   }
                 }}
               >
@@ -320,13 +334,18 @@ export default function Thread({
                 className="flex w-full items-center gap-2.5 rounded px-3 py-2 text-left text-sm text-pin hover:bg-ink/[0.06]"
                 onClick={async () => {
                   setMenu(false);
-                  const reason = window.prompt("Tell the admins what happened. They will see this note, not your messages.");
-                  if (reason === null) return;
+                  const { ok, text: reason } = await askConfirm({
+                    title: "Report this member?",
+                    body: "The admins will see your note, not your messages.",
+                    input: { label: "What happened (optional)", maxLength: 500 },
+                    confirmLabel: "Send report",
+                  });
+                  if (!ok) return;
                   try {
                     await reportContent("profile", other.id, `Reported from a direct message. ${reason}`);
                     setNotice("Reported to the admins. Thank you.");
                   } catch (e) {
-                    setNotice(said(e) ?? "Could not send the report.");
+                    setNotice(friendlyMessage(said(e), "Could not send the report."));
                   }
                 }}
               >
@@ -405,30 +424,23 @@ export default function Thread({
                       title="Report this message to the admins"
                       className="shrink-0 rounded p-1 text-ink/70 hover:bg-ink/[0.06] hover:text-pin focus-visible:opacity-100 md:opacity-0 md:transition-opacity md:group-hover:opacity-100"
                       onClick={async () => {
-                        const reason = window.prompt(
-                          "Report this message to the admins. Tell them what is wrong. They will see this message and the few around it, nothing else in your chat."
-                        );
-                        if (reason === null) return;
+                        const { ok, text: reason } = await askConfirm({
+                          title: "Report this message?",
+                          body: "The admins will see this message and the few around it, nothing else in your chat.",
+                          input: { label: "What is wrong (optional)", maxLength: 500 },
+                          confirmLabel: "Send report",
+                        });
+                        if (!ok) return;
                         try {
                           await reportMessage(m.id, reason);
                           setNotice("Message reported. The admin team will review it. Thank you.");
                         } catch (e) {
-                          setNotice(said(e) ?? "Could not send the report.");
+                          setNotice(friendlyMessage(said(e), "Could not send the report."));
                         }
                       }}
                     >
                       <Icon name="flag" className="h-4 w-4" />
                     </button>
-                  )}
-                  {!m.state && (
-                    <ShareButton
-                      variant="icon"
-                      name="Share this message"
-                      href="/"
-                      title="From the BMSCE Alumni Network"
-                      text={`\u201C${m.body.length > 600 ? `${m.body.slice(0, 600).trimEnd()}\u2026` : m.body}\u201D`}
-                      className="shrink-0 md:opacity-0 md:transition-opacity md:group-hover:opacity-100 md:focus-visible:opacity-100"
-                    />
                   )}
                 </div>
                 {endsGroup && (
@@ -513,6 +525,7 @@ export default function Thread({
           </form>
         )}
       </footer>
+      {confirmDialog}
     </section>
   );
 }

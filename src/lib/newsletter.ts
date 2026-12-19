@@ -82,7 +82,7 @@ export function renderDigest(d: DigestContent, unsubscribeUrl: string) {
       </table>
     </td></tr>
     <tr><td style="padding:22px 32px 28px;border-top:1px solid #dadde2;font:400 12px/1.6 Helvetica,Arial,sans-serif;color:#50555b;">
-      You are receiving this because you subscribed to the BMSCE Alumni Network digest.<br>
+      You're getting this because you're a member of the BMSCE Alumni Network. One click stops it, and you can switch it back on in Edit profile.<br>
       <a href="${unsubscribeUrl}" style="color:#016ed2;">Unsubscribe from this digest</a>
     </td></tr>
   </table>
@@ -94,6 +94,7 @@ export function renderDigest(d: DigestContent, unsubscribeUrl: string) {
     d.intro ?? "",
     ...d.articles.flatMap((a) => ["", `${a.category.toUpperCase()}: ${a.title}`, a.excerpt ?? "", `${base}/blog/${a.slug}`]),
     "",
+    "You're getting this because you're a member of the BMSCE Alumni Network.",
     `Unsubscribe: ${unsubscribeUrl}`,
   ].join("\n");
 
@@ -113,7 +114,9 @@ async function sendOne(d: DigestContent, to: { email: string; token: string }) {
       html,
       text,
       headers: {
-        "List-Unsubscribe": `<${unsubscribe}>`,
+        // RFC 8058 one-click: mail clients POST here. The link in the body
+        // goes to a page that asks for a click first.
+        "List-Unsubscribe": `<${siteUrl()}/api/unsubscribe?token=${encodeURIComponent(to.token)}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     }),
@@ -128,17 +131,33 @@ async function sendOne(d: DigestContent, to: { email: string; token: string }) {
   return { ok: true as const, id: json.id ?? null };
 }
 
+type DeliveryResult = { id: string; status: "sent" | "failed"; provider_id?: string | null; error?: string; bounced?: boolean };
+
+/** How long one call may keep sending before it pauses (ms). */
+export const DIGEST_TIME_BUDGET_MS = 270_000;
+
 /**
- * Send one digest: a specific draft (admin "send now") or, with digestId
- * null, the next scheduled digest that is due (the cron route).
+ * Send one digest: a specific draft (admin "send now" / "resume") or, with
+ * digestId null, the next scheduled digest that is due (the cron route) —
+ * including one an earlier run left part-sent.
+ *
+ * Deliveries are recorded after every small batch, so if this run is cut off
+ * nobody is emailed twice: the next claim only returns subscribers without a
+ * 'sent' delivery. If `deadline` (epoch ms) is reached first, the digest is
+ * paused (left in 'sending' with no claim) and picked up again by the next
+ * cron run or an admin "Resume sending".
  */
-export async function sendDigest(supabase: SupabaseClient, opts: { secret: string | null; digestId: string | null }) {
+export async function sendDigest(
+  supabase: SupabaseClient,
+  opts: { secret: string | null; digestId: string | null; deadline?: number }
+) {
+  const deadline = opts.deadline ?? Date.now() + DIGEST_TIME_BUDGET_MS;
   const { data, error } = await supabase.rpc("digest_claim", { p_secret: opts.secret, p_digest: opts.digestId });
   if (error) throw new Error(error.message);
   const digest = data as Claimed | null;
   if (!digest) return { sent: false as const, reason: "Nothing to send." };
 
-  const finish = async (results: unknown[], err: string | null) => {
+  const finish = async (results: DeliveryResult[], err: string | null) => {
     const { error: finishError } = await supabase.rpc("digest_finish", {
       p_secret: opts.secret,
       p_digest: digest.id,
@@ -146,6 +165,14 @@ export async function sendDigest(supabase: SupabaseClient, opts: { secret: strin
       p_error: err,
     });
     if (finishError) throw new Error(finishError.message);
+  };
+  const record = async (results: DeliveryResult[]) => {
+    const { error: recordError } = await supabase.rpc("digest_record", {
+      p_secret: opts.secret,
+      p_digest: digest.id,
+      p_results: results,
+    });
+    if (recordError) throw new Error(recordError.message);
   };
 
   if (!mailerConfigured()) {
@@ -159,11 +186,18 @@ export async function sendDigest(supabase: SupabaseClient, opts: { secret: strin
     return { sent: false as const, reason };
   }
 
-  const results: { id: string; status: "sent" | "failed"; provider_id?: string | null; error?: string; bounced?: boolean }[] = [];
+  let delivered = 0;
+  let failed = 0;
+  let firstError: string | null = null;
+  // Each batch can take up to ~2 x 20 s (send + one retry); stop early enough
+  // to record it and pause cleanly before the platform kills the function.
+  const SAFETY_MS = 45_000;
+  let i = 0;
   // Small batches keep well inside the provider's rate limit.
-  for (let i = 0; i < digest.subscribers.length; i += 4) {
+  for (; i < digest.subscribers.length; i += 4) {
+    if (Date.now() > deadline - SAFETY_MS) break;
     const batch = digest.subscribers.slice(i, i + 4);
-    const sent = await Promise.all(
+    const sent: DeliveryResult[] = await Promise.all(
       batch.map(async (s) => {
         try {
           let r = await sendOne(digest, s);
@@ -179,11 +213,31 @@ export async function sendDigest(supabase: SupabaseClient, opts: { secret: strin
         }
       })
     );
-    results.push(...sent);
+    // Written before the next batch starts: a crash after this point never
+    // re-sends these addresses.
+    await record(sent);
+    for (const r of sent) {
+      if (r.status === "sent") delivered += 1;
+      else {
+        failed += 1;
+        firstError ??= r.error ?? "Send failed";
+      }
+    }
     await new Promise((res) => setTimeout(res, 600));
   }
 
-  const failed = results.filter((r) => r.status === "failed");
-  await finish(results, failed.length === results.length && results.length > 0 ? (failed[0].error ?? "All sends failed") : null);
-  return { sent: true as const, delivered: results.length - failed.length, failed: failed.length };
+  if (i < digest.subscribers.length) {
+    const left = digest.subscribers.length - i;
+    const { error: pauseError } = await supabase.rpc("digest_pause", {
+      p_secret: opts.secret,
+      p_digest: digest.id,
+      p_note: `Paused after this run's time limit with ${left} subscriber${left === 1 ? "" : "s"} still to go. The next daily run continues it, or press Resume sending.`,
+    });
+    if (pauseError) throw new Error(pauseError.message);
+    return { sent: true as const, delivered, failed, paused: true as const, remaining: left };
+  }
+
+  const total = delivered + failed;
+  await finish([], failed === total && total > 0 ? firstError ?? "All sends failed" : null);
+  return { sent: true as const, delivered, failed, paused: false as const, remaining: 0 };
 }

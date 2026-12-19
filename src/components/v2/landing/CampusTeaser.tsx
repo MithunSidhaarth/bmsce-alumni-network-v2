@@ -19,7 +19,7 @@ export default function CampusTeaser() {
           <Link href="/campus" className="btn mt-7">
             Open the full map <Icon name="arrow" className="h-4 w-4" />
           </Link>
-          <p className="label-mono mt-5 text-ink/70 md:hidden">Drag the map sideways to see all of it</p>
+          <p className="mt-5 text-sm text-ink/75 md:hidden">Drag the map sideways to see all of it, or open the full map for a list of every place.</p>
         </div>
         <div className="sheet relative min-w-0 rotate-[0.8deg] p-2.5 sm:p-4">
           <span className="tape" aria-hidden="true" />

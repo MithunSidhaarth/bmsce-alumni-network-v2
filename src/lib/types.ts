@@ -53,6 +53,20 @@ export type Profile = {
   updated_at: string;
 };
 
+/**
+ * Every column of public.profiles, for reads of a member's OWN row (and
+ * admin pages). Name columns explicitly instead of select("*") so a later
+ * column-level revoke (audit Phase 2) fails loudly in one place. Peer reads
+ * must pick only the columns they show.
+ */
+export const PROFILE_COLUMNS =
+  "id, user_type, role, verification_status, rejection_reason, full_name, current_city, country, state, " +
+  "graduation_year, branch, company, job_title, industry, bio, linkedin_url, linkedin_verified, photo_url, " +
+  "is_mentor, seeking_mentorship, mentor_expertise, mentor_industries, mentor_availability, mentor_bio, " +
+  "max_mentees, onboarded, passing_out_date, lifecycle_hold, lifecycle_note, suspended_at, suspended_reason, " +
+  "banned_at, banned_reason, skills, interests, privacy, usn, degree, heard_from, heard_from_other, " +
+  "profile_completed_at, last_seen_at, created_at, updated_at";
+
 // Sensitive contact fields — stored in a separate table (member_contacts) with
 // strict RLS so they never leak through a profile row. See migration 0008.
 export type MemberContact = {
@@ -163,6 +177,8 @@ export type GalleryPhoto = {
   caption: string | null;
   uploaded_by: string | null;
   uploaded_at: string;
+  /** Year of the event the photo belongs to, when it is linked to one. */
+  year?: number | null;
 };
 
 export type EducationEntry = {

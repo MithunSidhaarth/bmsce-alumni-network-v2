@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import AdminForm, { Submit } from "@/components/v2/admin/AdminForm";
 import { AdminHeader, Empty, Pill, table } from "@/components/v2/admin/ui";
-import { setMemberBanned, setMemberRole, setMemberSuspended, updateMemberDetails } from "../manage";
-import { requireAdmin } from "@/lib/me";
+import { setMemberBanned, setMemberRole, setMemberSuspended, setMemberVerifier, updateMemberDetails } from "../manage";
+import { requireAdminPage } from "@/lib/staff";
+import { searchMembers } from "./search";
 import { BRANCHES } from "@/lib/constants";
 import { shortDate } from "@/lib/format";
 
@@ -11,23 +12,6 @@ export const metadata: Metadata = { title: "Members · Admin" };
 export const dynamic = "force-dynamic";
 const PAGE = 40;
 
-type Row = {
-  id: string;
-  full_name: string | null;
-  user_type: string;
-  role: string;
-  verification_status: string;
-  graduation_year: number | null;
-  branch: string | null;
-  current_city: string | null;
-  company: string | null;
-  job_title: string | null;
-  suspended_at: string | null;
-  suspended_reason: string | null;
-  banned_at: string | null;
-  created_at: string;
-  last_seen_at: string | null;
-};
 
 export default async function MembersAdmin({
   searchParams,
@@ -35,37 +19,16 @@ export default async function MembersAdmin({
   searchParams: Promise<{ q?: string; type?: string; status?: string; batch?: string; chapter?: string; page?: string; edit?: string }>;
 }) {
   const sp = await searchParams;
-  const { supabase, me } = await requireAdmin();
-  const page = Math.max(1, Number(sp.page) || 1);
-  const q = (sp.q ?? "").trim().slice(0, 80).replace(/[%,()]/g, " ");
+  const { supabase, me } = await requireAdminPage("/admin/members");
+  const page = Math.max(1, Math.min(1000, Number(sp.page) || 1));
 
-  const { data: chapters } = await supabase.from("chapters").select("id, name").order("name");
-  let ids: string[] | null = null;
-  if (sp.chapter) {
-    const { data } = await supabase.from("chapter_members").select("profile_id").eq("chapter_id", sp.chapter).eq("status", "active");
-    ids = (data ?? []).map((r) => r.profile_id);
-  }
-
-  let query = supabase
-    .from("profiles")
-    .select(
-      "id, full_name, user_type, role, verification_status, graduation_year, branch, current_city, company, job_title, suspended_at, suspended_reason, banned_at, created_at, last_seen_at",
-      { count: "exact" }
-    )
-    .order("created_at", { ascending: false })
-    .range((page - 1) * PAGE, page * PAGE - 1);
-  if (q) query = query.or(`full_name.ilike.%${q}%,company.ilike.%${q}%`);
-  if (sp.type === "student" || sp.type === "alumni") query = query.eq("user_type", sp.type);
-  if (sp.status === "banned") query = query.not("banned_at", "is", null);
-  else if (sp.status === "suspended") query = query.not("suspended_at", "is", null);
-  else if (sp.status === "admin") query = query.eq("role", "admin");
-  else if (["invited", "verified", "unverified", "rejected"].includes(sp.status ?? "")) query = query.eq("verification_status", sp.status!);
-  if (/^(19|20)\d\d$/.test(sp.batch ?? "")) query = query.eq("graduation_year", Number(sp.batch));
-  if (ids) query = query.in("id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
-
-  const { data, count, error } = await query;
-  const rows = (data ?? []) as Row[];
-  const total = count ?? 0;
+  const [{ data: chapters }, { data: adminRows }, result] = await Promise.all([
+    supabase.from("chapters").select("id, name").order("name"),
+    supabase.from("profiles").select("id").eq("role", "admin").is("suspended_at", null),
+    searchMembers(supabase, sp, (page - 1) * PAGE, PAGE),
+  ]);
+  const { rows, total, error } = result;
+  const adminCount = (adminRows ?? []).length;
   const qs = (patch: Record<string, string | undefined>) => {
     const next = { ...sp, ...patch };
     const s = Object.entries(next)
@@ -74,15 +37,26 @@ export default async function MembersAdmin({
       .join("&");
     return s ? `/admin/members?${s}` : "/admin/members";
   };
+  const csvHref = (() => {
+    const s = (["q", "type", "status", "batch", "chapter"] as const)
+      .filter((k) => sp[k])
+      .map((k) => `${k}=${encodeURIComponent(sp[k]!)}`)
+      .join("&");
+    return `/admin/members/csv${s ? `?${s}` : ""}`;
+  })();
 
   return (
     <>
-      <AdminHeader title="Members" lead="Search and filter every account. Corrections made here are written to the audit log." />
+      <AdminHeader title="Members" lead="Search and filter every account by name, company, email or USN. Every change made here is recorded in Activity.">
+        <a href={csvHref} className="btn btn-ghost btn-sm" download>
+          Download CSV
+        </a>
+      </AdminHeader>
 
       <form className="mb-5 flex flex-wrap items-end gap-3" action="/admin/members">
         <label className="min-w-[12rem] flex-1">
-          <span className="field-label">Name or company</span>
-          <input name="q" defaultValue={sp.q ?? ""} className="field" placeholder="Search" />
+          <span className="field-label">Name, company, email or USN</span>
+          <input name="q" defaultValue={sp.q ?? ""} className="field" placeholder="Search" maxLength={80} />
         </label>
         <label>
           <span className="field-label">Membership</span>
@@ -103,6 +77,7 @@ export default async function MembersAdmin({
             <option value="suspended">Suspended</option>
             <option value="banned">Banned</option>
             <option value="admin">Admins</option>
+            <option value="verifier">Verifiers</option>
           </select>
         </label>
         <label className="w-28">
@@ -126,7 +101,9 @@ export default async function MembersAdmin({
         </Link>
       </form>
 
-      <p className="mb-3 text-sm text-ink/70">{error ? error.message : `${total} member${total === 1 ? "" : "s"}`}</p>
+      <p className="mb-3 text-sm text-ink/75" role="status">
+        {error ? `Could not load members: ${error.message}` : `${total} member${total === 1 ? "" : "s"}`}
+      </p>
 
       {rows.length === 0 ? (
         <Empty>No members match these filters.</Empty>
@@ -150,6 +127,9 @@ export default async function MembersAdmin({
                       {r.full_name ?? "No name yet"}
                     </Link>
                     <p className="text-xs text-ink/70">{[r.job_title, r.company].filter(Boolean).join(" at ") || r.current_city || ""}</p>
+                    {(r.email || r.usn) && (
+                      <p className="break-all text-xs text-ink/75">{[r.email, r.usn ? `USN ${r.usn}` : null].filter(Boolean).join(" · ")}</p>
+                    )}
                   </td>
                   <td className={table.td}>
                     {r.user_type === "student" ? "Student" : "Alumni"}
@@ -167,6 +147,7 @@ export default async function MembersAdmin({
                         <Pill tone="warn">Pending</Pill>
                       )}
                       {r.role === "admin" && <Pill>Admin</Pill>}
+                      {r.verifier && <Pill>Verifier</Pill>}
                       {r.banned_at ? <Pill tone="bad">Banned</Pill> : r.suspended_at && <Pill tone="bad">Suspended</Pill>}
                     </span>
                     {r.suspended_reason && <p className="mt-1 text-xs text-ink/70">{r.suspended_reason}</p>}
@@ -223,14 +204,38 @@ export default async function MembersAdmin({
                         {r.id !== me.id && (
                           <>
                             <hr className="rule-dashed my-3" />
-                            <AdminForm action={setMemberRole} hidden={{ id: r.id, role: r.role === "admin" ? "member" : "admin" }}>
-                              <Submit
-                                className="btn btn-ghost btn-sm"
-                                confirm={r.role === "admin" ? "Remove this member's admin rights?" : "Give this member full admin rights?"}
-                              >
-                                {r.role === "admin" ? "Remove admin role" : "Make admin"}
-                              </Submit>
-                            </AdminForm>
+                            {r.role === "admin" && adminCount <= 1 ? (
+                              <p className="text-xs text-ink/75">The only active admin. Make someone else an admin before removing this role.</p>
+                            ) : (
+                              <AdminForm action={setMemberRole} hidden={{ id: r.id, role: r.role === "admin" ? "member" : "admin" }}>
+                                <Submit
+                                  className={r.role === "admin" ? "btn btn-danger btn-sm" : "btn btn-ghost btn-sm"}
+                                  confirm={
+                                    r.role === "admin"
+                                      ? `Remove ${r.full_name ?? "this member"}'s admin rights? They lose the admin console at once, and every admin is told.`
+                                      : `Give ${r.full_name ?? "this member"} full admin rights? Every admin is told.`
+                                  }
+                                  confirmLabel={r.role === "admin" ? "Remove admin role" : "Make admin"}
+                                >
+                                  {r.role === "admin" ? "Remove admin role" : "Make admin"}
+                                </Submit>
+                              </AdminForm>
+                            )}
+                            {r.role !== "admin" && (
+                              <AdminForm action={setMemberVerifier} hidden={{ id: r.id, on: r.verifier ? "0" : "1" }} className="mt-2">
+                                <Submit
+                                  className="btn btn-ghost btn-sm"
+                                  confirm={
+                                    r.verifier
+                                      ? `Remove ${r.full_name ?? "this member"}'s verifier role?`
+                                      : `Make ${r.full_name ?? "this member"} a verifier? They can review the verification queue (including proof documents) and view event attendance, nothing else.`
+                                  }
+                                  confirmLabel={r.verifier ? "Remove verifier role" : "Make verifier"}
+                                >
+                                  {r.verifier ? "Remove verifier role" : "Make verifier"}
+                                </Submit>
+                              </AdminForm>
+                            )}
                             <hr className="rule-dashed my-3" />
                             {!r.banned_at && (
                             <AdminForm
@@ -247,6 +252,7 @@ export default async function MembersAdmin({
                               <Submit
                                 className={r.suspended_at ? "btn btn-sm" : "btn btn-danger btn-sm"}
                                 confirm={r.suspended_at ? undefined : "Suspend this account? Their content stays, but they cannot post or message."}
+                                confirmLabel="Suspend"
                               >
                                 {r.suspended_at ? "Restore account" : "Suspend"}
                               </Submit>
@@ -271,6 +277,7 @@ export default async function MembersAdmin({
                                     ? undefined
                                     : "Ban this member? They are blocked from the app and cannot post or message. Their content stays, and you can unban them at any time."
                                 }
+                                confirmLabel="Ban"
                               >
                                 {r.banned_at ? "Lift ban" : "Ban"}
                               </Submit>

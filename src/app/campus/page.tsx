@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import CampusMap, { CampusLegend } from "@/components/v2/campus/CampusMap";
+import { pageMeta } from "@/lib/pageMeta";
 
-export const metadata: Metadata = {
-  alternates: { canonical: "/campus" },
+export const metadata: Metadata = pageMeta({
   title: "Campus map: BMSCE Alumni Network",
-  description: "A hand-drawn map of the BMSCE campus. Walk up to a building to open that part of the alumni network.",
-  openGraph: { title: "The BMSCE campus, from memory", type: "website", images: ["/opengraph-image"] },
-};
+  description:
+    "A hand-drawn map of the BMSCE campus in Basavanagudi, Bengaluru. Walk up to a building to open that part of the alumni network.",
+  path: "/campus",
+});
 
 export default function CampusPage() {
   return (
@@ -36,7 +37,7 @@ export default function CampusPage() {
           <div className="sheet relative min-w-0 p-2.5 sm:-rotate-[0.5deg] sm:p-4">
             <span className="tape" aria-hidden="true" />
             <CampusMap />
-            <p className="label-mono px-2 pb-1 pt-2 text-ink/70 md:hidden">Drag the map sideways to see all of it</p>
+            <p className="px-2 pb-1 pt-2 text-sm text-ink/75 md:hidden">Drag the map sideways to see all of it. Every place is also listed under &ldquo;Where everything leads&rdquo;.</p>
           </div>
         </div>
       </main>
