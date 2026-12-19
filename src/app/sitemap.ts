@@ -1,6 +1,10 @@
 import type { MetadataRoute } from "next";
 import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
 
+// Rebuild the sitemap hourly so an admin toggling Blog or Careers shows up
+// without waiting for the next deploy.
+export const revalidate = 3600;
+
 const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
 
 // Public, indexable pages only. Member-only areas (the feed, forum, chapters'
