@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import Nav from "@/components/Nav";
 import Footer from "@/components/Footer";
 import { createClient } from "@/lib/supabase/server";
+import { profileRows } from "@/lib/profileRows";
 import { safeNextPath } from "@/lib/nav";
 import { onboardingPath } from "@/lib/onboarding";
 import { getVerificationState, isCheckinDestination, verifyPath } from "@/lib/verification";
@@ -32,10 +33,11 @@ export default async function VerifyPage({
   } = await supabase.auth.getUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(verifyPath(next))}`);
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("full_name, onboarded, banned_at, verification_status, rejection_reason")
+  // rejection_reason / banned_at are masked on the base table since 0056, so
+  // read the member's own row through profile_rows() rather than .from("profiles").
+  const { data: profile } = await profileRows(supabase)
     .eq("id", user.id)
+    .select("full_name, onboarded, banned_at, verification_status, rejection_reason")
     .maybeSingle<{ full_name: string | null; onboarded: boolean | null; banned_at: string | null; verification_status: string; rejection_reason: string | null }>();
 
   if (profile?.banned_at) redirect("/banned");

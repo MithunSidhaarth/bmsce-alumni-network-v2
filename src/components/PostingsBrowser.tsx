@@ -79,7 +79,7 @@ export default function PostingsBrowser({
   return (
     <div>
       {/* Filter bar */}
-      <div className="sticky top-[88px] z-30 border-y border-gold/30 bg-ivory/90 py-5 backdrop-blur-md">
+      <div className="sticky top-[calc(var(--topbar)+0.25rem)] z-30 border-y border-gold/30 bg-ivory/90 py-5 backdrop-blur-md">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <div className="lg:w-64">
             <label htmlFor="posting-search" className="sr-only">

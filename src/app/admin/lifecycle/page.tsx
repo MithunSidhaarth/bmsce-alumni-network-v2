@@ -36,13 +36,14 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
 
   const [review, due, events, runs, selected] = await Promise.all([
     supabase.rpc("lifecycle_needs_review"),
-    supabase
-      .from("profiles")
-      .select("id, full_name, passing_out_date, lifecycle_hold")
+    // passing_out_date / lifecycle_hold are masked on the base table since 0056;
+    // read through profile_rows() (admins get every row) rather than .from("profiles").
+    profileRows(supabase)
       .eq("user_type", "student")
       .not("passing_out_date", "is", null)
       .order("passing_out_date")
-      .limit(25),
+      .limit(25)
+      .select("id, full_name, passing_out_date, lifecycle_hold"),
     (() => {
       const q = supabase
         .from("membership_events")
@@ -58,6 +59,14 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
   ]);
 
   const m = selected.data as Member | null;
+  // profile_rows() is typed as a single row in the generated types, so coerce
+  // the set result to an array here.
+  const dueRows = (Array.isArray(due.data) ? due.data : []) as {
+    id: string;
+    full_name: string | null;
+    passing_out_date: string | null;
+    lifecycle_hold: boolean;
+  }[];
   const history = (events.data ?? []).filter((e) => !member || e.profile_id === member);
   const needs = (review.data ?? []) as { id: string; full_name: string | null; graduation_year: number | null; reason: string }[];
   const name = (v: unknown) => (Array.isArray(v) ? v[0]?.full_name : (v as { full_name?: string } | null)?.full_name) ?? null;
@@ -162,11 +171,11 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
       </Panel>
 
       <Panel title="Next to graduate">
-        {(due.data ?? []).length === 0 ? (
+        {dueRows.length === 0 ? (
           <p className="text-sm text-ink/70">No student has a passing-out date on file.</p>
         ) : (
           <ul className="flex flex-col divide-y divide-ink/10 text-sm">
-            {due.data!.map((d) => (
+            {dueRows.map((d) => (
               <li key={d.id} className="flex flex-wrap items-center justify-between gap-3 py-2">
                 <Link href={`/admin/lifecycle?member=${d.id}`} className="font-semibold underline">{d.full_name ?? "No name yet"}</Link>
                 <span className="flex items-center gap-2 text-ink/70">

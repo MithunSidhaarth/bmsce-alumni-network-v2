@@ -31,12 +31,12 @@ export default async function AlumniDayBanner({ supabase }: { supabase: Supabase
       href={href}
       stamp={isToday ? "Today" : "Tomorrow"}
       title={`${data.title} is ${isToday ? "today" : "tomorrow"}`}
-      action={isToday && checkin ? "Check in" : "See the details"}
+      action={isToday && checkin ? "Mark attendance" : "See the details"}
       note={
         checkin
           ? isToday
             ? "There? Tap to mark your attendance."
-            : "Scan the QR at the venue, or check in here on the day."
+            : "Scan the QR at the venue, or mark your attendance here on the day."
           : "Everything you need to know, in one place."
       }
     />

@@ -745,6 +745,20 @@
     --color-pin: #c8312c;
     --color-violet: #2f2543;
   }
+  /*
+   * The red/purple gradient grounds (.sig on bg-brand-ink/bg-dusk: login & join
+   * welcome panels, the board). Blue accents are illegible on them, so keep the
+   * daytime treatment — white accents (matches the day rule above). Inner light
+   * panels (.sheet/.field/.ob-choice) are reset back to blue by the light-island
+   * list, so this only recolours text sitting directly on the dark ground.
+   */
+  html[data-theme="night"] :is(.board, .keep-dark, [class~="bg-brand-ink"], [class~="bg-dusk"]) {
+    --color-accent: #ffffff;
+    --color-tangerine: #ffffff;
+    --color-forest: #ffffff;
+    --color-oxblood: #ffffff;
+    --color-maroon: #dadde2;
+  }
   /* A lamp-lit room: paper is a touch warmer and less glaring. */
   html[data-theme="night"] :is(.sheet, [class~="bg-paper"]) {
     --color-paper: #f3f5f8;

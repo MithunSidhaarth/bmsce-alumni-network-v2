@@ -127,15 +127,19 @@ export default function CheckInPanel({
     async (full: boolean) => {
       const newest = peopleRef.current[0]?.checked_in_at ?? null;
       if (!full && newest) {
+        // The RPC filters checked_in_at strictly > p_since, so a check-in sharing
+        // the exact newest timestamp would be skipped until the next full reload.
+        // Back the window off 1s; mergeById de-dupes the boundary rows we re-fetch.
+        const since = new Date(new Date(newest).getTime() - 1000).toISOString();
         const { data, error: err } = await supabase.rpc("event_attendance", {
           p_event: eventId,
           p_limit: 200,
-          p_since: newest,
+          p_since: since,
         });
         // Before migration 0059 there is no p_since: fall back to a full load.
         if (!err) return { rows: (Array.isArray(data) ? data : []) as Attendee[], full: false };
       }
-      const { data } = await supabase.rpc("event_attendance", { p_event: eventId, p_limit: 500 });
+      const { data } = await supabase.rpc("event_attendance", { p_event: eventId, p_limit: 1000 });
       return Array.isArray(data) ? { rows: data as Attendee[], full: true } : null;
     },
     [supabase, eventId]
