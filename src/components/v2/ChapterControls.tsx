@@ -14,6 +14,7 @@ export default function ChapterControls({
   slug,
   signedIn,
   verified,
+  suspended = false,
   status,
   joinPolicy,
   whatsappUrl,
@@ -22,6 +23,7 @@ export default function ChapterControls({
   slug: string;
   signedIn: boolean;
   verified: boolean;
+  suspended?: boolean;
   status: "active" | "pending" | null;
   joinPolicy: "open" | "request";
   whatsappUrl: string | null;
@@ -56,6 +58,13 @@ export default function ChapterControls({
       <Link href={`/login?next=/chapters/${slug}`} className="btn btn-lime">
         Sign in to join
       </Link>
+    );
+  }
+  if (suspended) {
+    return (
+      <p className="text-sm text-ivory/75">
+        Your account is suspended, so you cannot join a chapter. Contact the admins to sort it out.
+      </p>
     );
   }
   if (!verified) return <p className="text-sm text-ivory/75">You can join once your account is verified.</p>;
