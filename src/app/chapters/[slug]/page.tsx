@@ -183,6 +183,7 @@ export default async function ChapterPage({
                 slug={chapter.slug}
                 signedIn={Boolean(user)}
                 verified={verified}
+                suspended={Boolean(me?.suspended_at)}
                 status={mineRow?.status ?? null}
                 joinPolicy={chapter.join_policy}
                 whatsappUrl={isMember ? chapter.whatsapp_url : null}
