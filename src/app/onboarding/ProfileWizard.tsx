@@ -317,7 +317,7 @@ export default function ProfileWizard({
           profile_completed_at: new Date().toISOString(),
         },
         { onConflict: "id" }
-      );
+      ).select("id");
       if (error) throw error;
       const emailMoved = await savePersonalEmail().catch(() => false);
       setFinished({ emailMoved });
@@ -348,7 +348,7 @@ export default function ProfileWizard({
           onboarded: true,
         },
         { onConflict: "id" }
-      );
+      ).select("id");
       if (error) throw error;
       if (EMAIL_RE.test(personalEmail.trim())) await savePersonalEmail().catch(() => false);
       router.push(afterWizard);

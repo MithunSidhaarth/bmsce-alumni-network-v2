@@ -76,7 +76,7 @@ export default function QuickProfile({
           onboarded: true,
         },
         { onConflict: "id" }
-      );
+      ).select("id");
       if (error) throw error;
       router.push(next);
       router.refresh();
