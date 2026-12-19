@@ -71,7 +71,8 @@ export default function ProfileSettings({
           ...(usnLocked ? {} : { usn: roll || null }),
           ...(degreeLocked ? {} : { degree: degreeText || null }),
         })
-        .eq("id", userId);
+        .eq("id", userId)
+        .select("id");
       if (error)
         setState({
           error:

@@ -61,7 +61,8 @@ export async function becomeMentor(input: {
       mentor_availability: input.availability.trim() || null,
       max_mentees: max,
     })
-    .eq("id", profile.id);
+    .eq("id", profile.id)
+    .select("id");
 
   if (error) throw fail(error.message);
   revalidatePath("/careers/mentorship");
@@ -75,7 +76,8 @@ export async function stopBeingMentor() {
   const { error } = await supabase
     .from("profiles")
     .update({ is_mentor: false })
-    .eq("id", profile.id);
+    .eq("id", profile.id)
+    .select("id");
   if (error) throw fail(error.message);
   revalidatePath("/careers/mentorship");
   revalidatePath("/careers/mentorship/requests");

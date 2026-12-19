@@ -284,7 +284,7 @@ export default function OnboardingForm({
           onboarded: true,
         },
         { onConflict: "id" }
-      );
+      ).select("id");
 
       if (upsertErr) throw upsertErr;
 
