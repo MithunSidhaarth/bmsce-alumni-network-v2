@@ -145,7 +145,7 @@ export default async function EventPage({ params, searchParams }: Props) {
     const [{ data: rawStatus }, wall, pics] = await Promise.all([
       supabase.rpc("event_checkin_status", { p_event: id }),
       canSeeWall
-        ? supabase.rpc("event_attendance", { p_event: id, p_limit: 500 })
+        ? supabase.rpc("event_attendance", { p_event: id, p_limit: 1000 })
         : Promise.resolve({ data: null }),
       canSeeWall
         ? supabase

@@ -36,13 +36,14 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
 
   const [review, due, events, runs, selected] = await Promise.all([
     supabase.rpc("lifecycle_needs_review"),
-    supabase
-      .from("profiles")
-      .select("id, full_name, passing_out_date, lifecycle_hold")
+    // passing_out_date / lifecycle_hold are masked on the base table since 0056;
+    // read through profile_rows() (admins get every row) rather than .from("profiles").
+    profileRows(supabase)
       .eq("user_type", "student")
       .not("passing_out_date", "is", null)
       .order("passing_out_date")
-      .limit(25),
+      .limit(25)
+      .select("id, full_name, passing_out_date, lifecycle_hold"),
     (() => {
       const q = supabase
         .from("membership_events")

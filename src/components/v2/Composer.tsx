@@ -344,10 +344,10 @@ export default function Composer({
           </button>
         )}
         <span className="ml-auto" />
-        <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm" disabled={pending}>
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-ghost btn-sm min-h-11" disabled={pending}>
           Cancel
         </button>
-        <button type="button" onClick={submit} disabled={pending || uploading || !body.trim() || (kind === "discussion" && !title.trim())} className="btn btn-sm">
+        <button type="button" onClick={submit} disabled={pending || uploading || !body.trim() || (needsTitle && !title.trim())} className="btn btn-sm min-h-11">
           {pending ? "Posting" : chapterName ? `Post to ${chapterName}` : "Post"}
         </button>
       </div>

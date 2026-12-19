@@ -61,7 +61,8 @@ export async function createPost(input: {
   const body = input.body.trim();
   if (!body) throw fail("Write something first.");
   if (body.length > 10000) throw fail("That post is too long.");
-  if (kind === "discussion" && !title) throw fail("A discussion needs a title.");
+  if ((kind === "discussion" || kind === "announcement") && !title)
+    throw fail(kind === "announcement" ? "An announcement needs a title." : "A discussion needs a title.");
   if (title.length > 200) throw fail("Keep the title under 200 characters.");
 
   const tags = (input.tags ?? []).filter((t) => (FORUM_TAGS as readonly string[]).includes(t)).slice(0, 3);

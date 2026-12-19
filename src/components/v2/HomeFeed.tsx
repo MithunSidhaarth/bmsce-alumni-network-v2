@@ -158,8 +158,13 @@ export default async function HomeFeed({
   }[]);
 
   const hasMore = posts.length > limit;
-  // Posts by members you have blocked are left out.
-  const visible = posts.slice(0, limit).filter((p) => !(p.author_id && blocked.has(p.author_id)));
+  // Posts by members you have blocked are left out. On the "all" view a pinned
+  // post already shows in the Pinned strip, so drop it from the inline list to
+  // avoid rendering the same card twice.
+  const pinnedInStrip = filter === "all" ? new Set((pinned.data ?? []).map((p) => p.id)) : new Set<string>();
+  const visible = posts
+    .slice(0, limit)
+    .filter((p) => !(p.author_id && blocked.has(p.author_id)) && !pinnedInStrip.has(p.id));
   const [reactions, resolved] = await Promise.all([
     myReactions(supabase, me.id, visible.map((p) => p.id)),
     resolvedMap(supabase, visible),

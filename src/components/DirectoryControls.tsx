@@ -102,7 +102,7 @@ export default function DirectoryControls({
       </div>
 
       {/* Search + filters */}
-      <div className="sticky top-[88px] z-30 border-b border-gold/30 bg-ivory/90 py-5 backdrop-blur-md">
+      <div className="sticky top-[calc(var(--topbar)+0.25rem)] z-30 border-b border-gold/30 bg-ivory/90 py-5 backdrop-blur-md">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-center">
           <div className="lg:w-72">
             <label htmlFor="dir-search" className="sr-only">
@@ -116,7 +116,7 @@ export default function DirectoryControls({
               placeholder={
                 isStudents ? "Search by name…" : "Search by name or company…"
               }
-              className="w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-2.5 font-sans text-sm text-ink placeholder:text-ink/70 focus:border-gold focus:outline-none"
+              className="w-full rounded-xl border border-gold/40 bg-ivory-dim/40 px-4 py-2.5 min-h-11 font-sans text-base text-ink placeholder:text-ink/70 focus:border-gold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue"
             />
           </div>
 

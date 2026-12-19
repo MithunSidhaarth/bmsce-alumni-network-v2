@@ -137,7 +137,7 @@ export default async function AttendancePage({ params }: { params: Promise<{ id:
 
       {error ? (
         <p role="alert" className="mt-8 text-sm text-pin">
-          Could not load attendance: {error.message}. Has migration 0052 been applied?
+          Could not load attendance just now. Please refresh in a moment.
         </p>
       ) : rows.length === 0 ? (
         <p className="mt-8 rounded-2xl border border-dashed border-ink/25 px-6 py-12 text-center text-ink/75">Nobody has marked their attendance yet.</p>
