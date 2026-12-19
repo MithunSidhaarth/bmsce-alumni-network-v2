@@ -43,7 +43,8 @@ export default async function LifecycleAdmin({ searchParams }: { searchParams: P
       .not("passing_out_date", "is", null)
       .order("passing_out_date")
       .limit(25)
-      .select("id, full_name, passing_out_date, lifecycle_hold"),
+      .select("id, full_name, passing_out_date, lifecycle_hold")
+      .returns<{ id: string; full_name: string | null; passing_out_date: string | null; lifecycle_hold: boolean }[]>(),
     (() => {
       const q = supabase
         .from("membership_events")
