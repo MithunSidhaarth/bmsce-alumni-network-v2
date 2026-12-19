@@ -6,6 +6,7 @@ import ThemeToggle from "./v2/ThemeToggle";
 import { Logo } from "./v2/Brand";
 import { usePathname } from "next/navigation";
 import { useAuth } from "./AuthProvider";
+import { useSiteFlags } from "./SiteFlags";
 import AuthMenu from "./AuthMenu";
 
 // The public header. Signed-in members get the app shell (AppChrome) from the
@@ -25,6 +26,8 @@ const LINKS = [
 
 export default function Nav() {
   const { inApp, signedIn } = useAuth();
+  const { blogEnabled } = useSiteFlags();
+  const links = blogEnabled ? LINKS : LINKS.filter((l) => l.href !== "/blog");
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -149,7 +152,7 @@ export default function Nav() {
           className="fixed inset-x-0 bottom-0 top-16 z-40 overflow-y-auto bg-ivory px-5 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-6 lg:hidden"
         >
           <nav aria-label="Menu" className="flex flex-col">
-            {[...LINKS, { label: "The Wall", href: "/noticeboard", note: "photos & notices" }].map((l, i) => (
+            {[...links, { label: "The Wall", href: "/noticeboard", note: "photos & notices" }].map((l, i) => (
               <Link
                 key={l.href}
                 href={l.href}
@@ -186,9 +189,11 @@ export default function Nav() {
 }
 
 function Links({ slim, pathname }: { slim: boolean; pathname: string }) {
+  const { blogEnabled } = useSiteFlags();
+  const links = blogEnabled ? LINKS : LINKS.filter((l) => l.href !== "/blog");
   const items = (
     <>
-      {LINKS.map((l) => {
+      {links.map((l) => {
         const active = pathname.startsWith(l.href);
         return (
           <Link
