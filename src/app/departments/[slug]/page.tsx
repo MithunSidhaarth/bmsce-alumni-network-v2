@@ -32,14 +32,11 @@ type Notable = { name: string; role: string; batch?: string };
 
 function notableFor(branch: string): Notable[] {
   const match = (dept?: string) => Boolean(dept) && (DEPT_ALIAS[dept as string] ?? dept) === branch;
-  return notableAlumni.flatMap((a) => {
-    if (a.members) {
-      return a.members
-        .filter((m) => match(m.dept))
-        .map((m) => ({ name: m.name, role: a.role, batch: m.batch ?? a.batch }));
-    }
-    return match(a.dept) ? [{ name: a.name, role: a.role, batch: a.batch }] : [];
-  });
+  return notableAlumni
+    .filter((a) => (a.members ? a.members.some((m) => match(m.dept)) : match(a.dept)))
+    // A joint entry keeps its joint name and role: splitting it would put one
+    // person's title on the other's card.
+    .map((a) => ({ name: a.name, role: a.role, batch: a.batch }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
