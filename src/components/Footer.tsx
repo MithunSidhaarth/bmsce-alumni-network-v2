@@ -14,6 +14,7 @@ const COLUMNS: { title: string; links: { label: string; href: string }[] }[] = [
     links: [
       { label: "Alumni Network", href: "/directory" },
       { label: "Chapters", href: "/chapters" },
+      { label: "Departments", href: "/departments" },
       { label: "Events", href: "/events" },
       { label: "Give back", href: "/give-back" },
     ],
