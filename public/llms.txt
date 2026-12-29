@@ -15,6 +15,7 @@
 - https://bmscealumni.org/ - what the Network is, its chapters, and recent moments
 - https://bmscealumni.org/about - the college, the Network, and what it runs
 - https://bmscealumni.org/chapters - every chapter, grouped by region
+- https://bmscealumni.org/departments - BMSCE alumni by department: every branch, with how many people are on record in each
 - https://bmscealumni.org/notable-alumni - alumni the Network highlights
 - https://bmscealumni.org/events - reunions and events
 - https://bmscealumni.org/noticeboard - The Wall
@@ -28,6 +29,27 @@
 - https://bmscealumni.org/join - how to join
 - https://bmscealumni.org/privacy - privacy policy
 - https://bmscealumni.org/terms - terms and conditions
+
+## Departments
+
+One page per branch: how many people are on record in each, the batches they graduated in, the cities they live in and the employers they went to. Counts were read from the alumni directory on 29 December 2026.
+
+- Computer Science (CSE): 1,585 people (1,480 graduates, 105 students), classes of 1988-2026 - https://bmscealumni.org/departments/computer-science
+- Electronics & Communication (ECE): 1,300 people (1,229 graduates, 71 students), classes of 1968-2026 - https://bmscealumni.org/departments/electronics-and-communication
+- Information Science (ISE): 956 people (913 graduates, 43 students), classes of 1992-2026 - https://bmscealumni.org/departments/information-science
+- Mechanical: 926 people (884 graduates, 42 students), classes of 1965-2026 - https://bmscealumni.org/departments/mechanical
+- Civil: 804 people (771 graduates, 33 students), classes of 1964-2026 - https://bmscealumni.org/departments/civil
+- Electrical & Electronics (EEE): 517 people (495 graduates, 22 students), classes of 1966-2026 - https://bmscealumni.org/departments/electrical-and-electronics
+- Industrial Engineering & Management (IEM): 332 people (306 graduates, 26 students), classes of 1984-2026 - https://bmscealumni.org/departments/industrial-engineering-and-management
+- Artificial Intelligence & Machine Learning (AIML): 321 people (276 graduates, 45 students), classes of 2024-2026 - https://bmscealumni.org/departments/artificial-intelligence-and-machine-learning
+- Electronics & Instrumentation (EIE): 286 people (272 graduates, 14 students), classes of 1965-2026 - https://bmscealumni.org/departments/electronics-and-instrumentation
+- Telecommunication: 274 people (259 graduates, 15 students), classes of 1980-2026 - https://bmscealumni.org/departments/telecommunication
+- Medical Electronics: 261 people (248 graduates, 13 students), classes of 1996-2026 - https://bmscealumni.org/departments/medical-electronics
+- Chemical: 238 people (230 graduates, 8 students), classes of 1992-2026 - https://bmscealumni.org/departments/chemical
+- Biotechnology: 237 people (220 graduates, 17 students), classes of 1961-2026 - https://bmscealumni.org/departments/biotechnology
+- Aerospace: 226 people (209 graduates, 17 students), classes of 2005-2026 - https://bmscealumni.org/departments/aerospace
+- Data Science: 118 people (108 graduates, 10 students), classes of 1997-2026 - https://bmscealumni.org/departments/data-science
+- Architecture: 29 people (28 graduates, 1 student), classes of 1990-2024 - https://bmscealumni.org/departments/architecture
 
 ## Not public
 
