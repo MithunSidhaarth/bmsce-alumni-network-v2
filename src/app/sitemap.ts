@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getBlogEnabled, getCareersEnabled } from "@/lib/settings";
+import { DEPARTMENTS } from "@/data/departments";
 
 // Rebuild the sitemap hourly so an admin toggling Blog or Careers shows up
 // without waiting for the next deploy.
@@ -16,6 +17,7 @@ const ROUTES = [
   "/notable-alumni",
   "/events",
   "/chapters",
+  "/departments",
   "/noticeboard",
   "/gallery",
   "/faqs",
@@ -82,6 +84,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       url: `${siteUrl}/chapters/${c.slug}`,
       changeFrequency: "monthly" as const,
       priority: 0.5,
+    })),
+    // One page per branch, from the file the pages themselves read, so the
+    // sitemap can never advertise a department page that does not exist.
+    ...DEPARTMENTS.map((d) => ({
+      url: `${siteUrl}/departments/${d.slug}`,
+      changeFrequency: "monthly" as const,
+      priority: 0.6,
     })),
   ];
 }
