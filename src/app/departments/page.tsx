@@ -111,7 +111,9 @@ export default function DepartmentsPage() {
                         <Link href={`/departments/${d.slug}`} className={LINK}>
                           {d.name}
                         </Link>
-                        {d.short !== d.name && <span className="ml-2 text-ink/50">{d.short}</span>}
+                        {d.short !== d.name && !d.name.includes(`(${d.short})`) && (
+                          <span className="ml-2 text-ink/50">{d.short}</span>
+                        )}
                       </th>
                       <td className="py-3 pr-4 text-right tabular-nums text-ink">{d.total.toLocaleString("en-IN")}</td>
                       <td className="py-3 pr-4 text-right tabular-nums text-ink/75">
