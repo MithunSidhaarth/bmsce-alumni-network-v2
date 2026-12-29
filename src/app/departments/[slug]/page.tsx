@@ -30,6 +30,16 @@ const DEPT_ALIAS: Record<string, string> = {
 
 type Notable = { name: string; role: string; batch?: string };
 
+/** "a Computer Science branch", "an Architecture branch". */
+function article(name: string): string {
+  return /^[aeiou]/i.test(name) ? "an" : "a";
+}
+
+/** "1 current student", "482 current students". */
+function pluralWord(n: number, one: string): string {
+  return n === 1 ? one : `${one}s`;
+}
+
 function notableFor(branch: string): Notable[] {
   const match = (dept?: string) => Boolean(dept) && (DEPT_ALIAS[dept as string] ?? dept) === branch;
   return notableAlumni
@@ -47,8 +57,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return pageMeta({
     title: `BMSCE ${d.short} alumni: batches, cities and employers: BMSCE Alumni Network`,
     description:
-      `${n(d.total)} people with a ${d.name} branch at BMSCE are on record: ${n(d.alumni)} graduates and ` +
-      `${n(d.students)} current students, from the class of ${d.firstYear} to ${d.lastYear}` +
+      `${n(d.total)} people with ${article(d.name)} ${d.name} branch at BMSCE are on record: ${n(d.alumni)} ` +
+      `${pluralWord(d.alumni, "graduate")} and ${n(d.students)} ${pluralWord(d.students, "current student")}, ` +
+      `from the class of ${d.firstYear} to ${d.lastYear}` +
       (d.companies[0] ? `, the most common employer being ${d.companies[0].name}.` : `.`),
     path: `/departments/${d.slug}`,
   });
@@ -70,8 +81,9 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
     {
       q: `How many BMSCE ${shortName} alumni are there?`,
       a:
-        `${n(d.total)} people with a ${d.name} branch at B.M.S. College of Engineering are on record in the ` +
-        `Network's alumni directory: ${n(d.alumni)} graduates and ${n(d.students)} current students.`,
+        `${n(d.total)} people with ${article(d.name)} ${d.name} branch at B.M.S. College of Engineering are on ` +
+        `record in the Network's alumni directory: ${n(d.alumni)} ${pluralWord(d.alumni, "graduate")} and ` +
+        `${n(d.students)} ${pluralWord(d.students, "current student")}.`,
     },
     ...(d.companies.length > 0
       ? [
@@ -137,9 +149,9 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
               {d.name} alumni
             </h1>
             <p className="mt-6 max-w-2xl font-sans text-base leading-relaxed text-ink/75 md:text-lg">
-              {n(d.total)} people with a {d.name} branch at B.M.S. College of Engineering are on record:{" "}
-              {n(d.alumni)} graduates and {n(d.students)} current students, from the class of {d.firstYear} to{" "}
-              {d.lastYear}.
+              {n(d.total)} people with {article(d.name)} {d.name} branch at B.M.S. College of Engineering are on
+              record: {n(d.alumni)} {pluralWord(d.alumni, "graduate")} and {n(d.students)}{" "}
+              {pluralWord(d.students, "current student")}, from the class of {d.firstYear} to {d.lastYear}.
             </p>
             <p className="mt-4 max-w-2xl font-sans text-base leading-relaxed text-ink/75">{d.blurb}</p>
           </div>
@@ -320,8 +332,8 @@ export default async function DepartmentPage({ params }: { params: Promise<{ slu
               <Link href="/directory" className={LINK}>
                 member directory
               </Link>
-              , which opens once your profile is verified. If you are a {d.name} graduate, claiming your profile puts you
-              in this branch and batch where the rest of your class can find you.
+              , which opens once your profile is verified. If you are {article(d.name)} {d.name} graduate, claiming
+              your profile puts you in this branch and batch where the rest of your class can find you.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/join" className="btn btn-sm">
